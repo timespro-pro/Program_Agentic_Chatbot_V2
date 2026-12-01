@@ -550,23 +550,49 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
     """Render the overall-business, peer-aware three-year launch planning UI."""
     with st.container(border=True):
         st.markdown("### Optimal Launch Metrics")
-        if not selected_code:
-            st.caption("Select a New Batch above to generate a program-specific next-launch plan.")
-            return
-        next_code = infer_next_batch_code(selected_code)
-        if not next_code:
-            st.warning("The selected program code does not end in a number, so the next batch code cannot be inferred.")
-            return
-
         overall_df = load_overall_business_data()
         if overall_df.empty:
             st.error("The overall Category Analysis dataset is missing. Expected: data/Category Analysis Data.csv")
             return
         overall_programs = consolidate_overall_data(overall_df)
-        selected_rows = overall_programs[overall_programs.program_code.astype(str).eq(str(selected_code))]
+        if overall_programs.empty or "program_code" not in overall_programs.columns:
+            st.error("No valid program codes were found in the overall business dataset.")
+            return
+
+        # This selector is intentionally independent of Program Analysis' New Batch filter.
+        # It defaults to the latest naturally sorted code in the overall dataset; Streamlit
+        # session state owns this selection separately from the main analysis widgets.
+        program_codes = overall_programs["program_code"].dropna().astype(str).str.strip()
+        program_codes = sorted(
+            {code for code in program_codes.tolist() if code},
+            key=lambda value: [int(part) if part.isdigit() else part.lower()
+                               for part in re.split(r"(\d+)", value)],
+        )
+        if not program_codes:
+            st.error("No selectable program codes were found in the overall business dataset.")
+            return
+
+        default_index = len(program_codes) - 1
+        launch_selected_code = st.selectbox(
+            "Program code / batch",
+            options=program_codes,
+            index=default_index,
+            key="optimal_launch_program_code",
+            help="Independent of the New Batch selection in Program Analysis. This selection controls only Optimal Launch Metrics.",
+        )
+        st.caption("This program/batch selector is independent of Program Analysis. Changing it will not change the main analysis selection.")
+
+        next_code = infer_next_batch_code(launch_selected_code)
+        if not next_code:
+            st.warning("The selected program code does not end in a number, so the next batch code cannot be inferred.")
+            return
+
+        selected_rows = overall_programs[
+            overall_programs.program_code.astype(str).eq(str(launch_selected_code))
+        ]
         if selected_rows.empty:
             st.warning(
-                f"{selected_code} is not present in the overall business dataset. "
+                f"{launch_selected_code} is not present in the overall business dataset. "
                 "The launch forecast is paused rather than substituting an unrelated program."
             )
             return
@@ -618,7 +644,7 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
         if st.button("✦ Generate 3-Year Launch Plan", key="get_optimal_launch_metrics", type="primary", disabled=weight_total == 0):
             with st.spinner("Training on overall business data and building a gradual peer-aware launch plan..."):
                 result = build_optimal_launch_recommendation(
-                    overall_df, selected_code, weights, vertical=vertical, category=category
+                    overall_df, launch_selected_code, weights, vertical=vertical, category=category
                 )
             if result.get("error"):
                 st.warning(result["error"])
