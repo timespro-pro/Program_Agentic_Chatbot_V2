@@ -823,6 +823,111 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
                     display[col] = display[col].map(lambda x, k=key: _fmt_value(k, x))
             st.dataframe(display, use_container_width=True, hide_index=True)
 
+            # Translate the forecast into annual and monthly operating targets.
+            st.markdown("##### Recommended budget & operating targets")
+            action_plan = forecast.copy()
+            action_plan["Annual marketing budget"] = action_plan["Spend"]
+            action_plan["Monthly budget"] = action_plan["Spend"] / 12.0
+            action_plan["Monthly lead target"] = action_plan["Leads"] / 12.0
+            action_plan["Monthly application target"] = action_plan["Applications"] / 12.0
+            action_plan["Monthly enrollment target"] = action_plan["Enrollments"] / 12.0
+            action_cols = [
+                "Year", "Annual marketing budget", "Monthly budget",
+                "Leads", "Monthly lead target", "Applications",
+                "Monthly application target", "Enrollments", "Monthly enrollment target",
+                "CPL", "CAC", "GSV",
+            ]
+            action_display = action_plan[action_cols].copy()
+            money_cols = {"Annual marketing budget", "Monthly budget", "CPL", "CAC"}
+            count_cols = {
+                "Leads", "Monthly lead target", "Applications", "Monthly application target",
+                "Enrollments", "Monthly enrollment target",
+            }
+            for col in action_display.columns:
+                if col == "Year":
+                    continue
+                if col in money_cols:
+                    action_display[col] = action_display[col].map(
+                        lambda v: f"₹{v:,.0f}" if pd.notna(v) else "N/A"
+                    )
+                elif col == "GSV":
+                    action_display[col] = action_display[col].map(
+                        lambda v: f"₹{v:,.2f} Cr" if pd.notna(v) else "N/A"
+                    )
+                elif col in count_cols:
+                    action_display[col] = action_display[col].map(
+                        lambda v: f"{v:,.0f}" if pd.notna(v) else "N/A"
+                    )
+            st.dataframe(action_display, use_container_width=True, hide_index=True)
+            st.caption(
+                "Budget is calculated from forecast leads × forecast CPL. Monthly figures are annual targets divided by 12 "
+                "and should be treated as pacing guides, not fixed monthly seasonality."
+            )
+
+            st.markdown("##### Steps to take")
+            st.caption(
+                "These actions translate the model's annual targets into execution checkpoints for Marketing, Sales and Finance."
+            )
+            for _, plan_row in forecast.iterrows():
+                year_label = str(plan_row.get("Year", "Year"))
+                spend = plan_row.get("Spend", np.nan)
+                leads_target = plan_row.get("Leads", np.nan)
+                apps_target = plan_row.get("Applications", np.nan)
+                enroll_target = plan_row.get("Enrollments", np.nan)
+                warm_target = plan_row.get("Warm leads", np.nan)
+                cpl_target = plan_row.get("CPL", np.nan)
+                cac_target = plan_row.get("CAC", np.nan)
+                l2w_target = plan_row.get("Lead → warm lead", np.nan)
+                l2a_target = plan_row.get("Lead → application", np.nan)
+                a2e_target = plan_row.get("Application → enrollment", np.nan)
+                gsv_target = plan_row.get("GSV", np.nan)
+
+                def _fmt_count(v):
+                    return f"{v:,.0f}" if pd.notna(v) and np.isfinite(v) else "N/A"
+
+                def _fmt_money(v):
+                    return f"₹{v:,.0f}" if pd.notna(v) and np.isfinite(v) else "N/A"
+
+                def _fmt_pct(v):
+                    return f"{v:.1%}" if pd.notna(v) and np.isfinite(v) else "N/A"
+
+                with st.expander(f"{year_label}: execution checklist", expanded=(year_label == "Year 1")):
+                    steps = [
+                        (
+                            "1. Set and pace the marketing budget",
+                            f"Approve an annual spend ceiling of {_fmt_money(spend)} "
+                            f"(approximately {_fmt_money(spend / 12 if pd.notna(spend) else np.nan)} per month). "
+                            "Review actual spend against this run-rate every week and reforecast monthly."
+                        ),
+                        (
+                            "2. Deliver the acquisition target",
+                            f"Generate {_fmt_count(leads_target)} leads across the year "
+                            f"(approximately {_fmt_count(leads_target / 12 if pd.notna(leads_target) else np.nan)} per month), "
+                            f"while keeping blended CPL at or below {_fmt_money(cpl_target)}. "
+                            "Shift budget away from campaigns or sources exceeding the CPL guardrail after checking lead quality."
+                        ),
+                        (
+                            "3. Improve lead quality and application conversion",
+                            f"Target {_fmt_count(warm_target)} warm leads ({_fmt_pct(l2w_target)} lead-to-warm conversion) "
+                            f"and {_fmt_count(apps_target)} applications ({_fmt_pct(l2a_target)} lead-to-application conversion). "
+                            "Use faster lead follow-up, qualification, counselling and structured nurture for undecided prospects."
+                        ),
+                        (
+                            "4. Improve application-to-enrollment conversion",
+                            f"Convert applications at {_fmt_pct(a2e_target)} to achieve {_fmt_count(enroll_target)} enrollments. "
+                            "Track application ageing, counselling completion, fee-payment drop-offs and admission follow-ups weekly."
+                        ),
+                        (
+                            "5. Protect acquisition economics and revenue",
+                            f"Use {_fmt_money(cac_target)} as the blended CAC planning ceiling and target "
+                            f"{f'₹{gsv_target:,.2f} Cr' if pd.notna(gsv_target) and np.isfinite(gsv_target) else 'N/A'} GSV. "
+                            "Review CAC, enrolment quality and realized revenue together before increasing spend."
+                        ),
+                    ]
+                    for heading, detail in steps:
+                        st.markdown(f"**{heading}**")
+                        st.write(detail)
+
             if not result["diagnostics"].empty:
                 st.markdown("##### Where the program needs to improve")
                 st.dataframe(result["diagnostics"], use_container_width=True, hide_index=True)
