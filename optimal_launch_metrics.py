@@ -55,6 +55,14 @@ METRIC_LABELS = {
 }
 
 
+
+# External India market indicators (source-backed; refreshed manually with dated research).
+# The higher-education CAGR is used as a broad market-demand proxy for education programs.
+INDIA_HIGHER_EDUCATION_CAGR = 0.081
+INDIA_HIGHER_EDUCATION_SOURCE = "https://www.ibef.org/industry/education-presentation"
+INDIA_ADVERTISING_GROWTH_2026 = 0.088
+INDIA_ADVERTISING_SOURCE = "https://www.wppmedia.com/zh/news/this-year-next-year-india-midyear-2026"
+
 def infer_next_batch_code(selected_code: str) -> str:
     code = str(selected_code or "").strip()
     match = re.match(r"^(.*?)(\d+)$", code)
@@ -330,6 +338,9 @@ def build_optimal_launch_recommendation(
     weights: dict[str, float],
     vertical: str = "Auto",
     category: str = "Auto",
+    market_intel_enabled: bool = False,
+    market_weight: float = 15.0,
+    market_growth_rate: float = INDIA_HIGHER_EDUCATION_CAGR,
 ) -> dict[str, Any]:
     next_code = infer_next_batch_code(selected_code)
     data = consolidate_overall_data(overall_df)
@@ -348,15 +359,21 @@ def build_optimal_launch_recommendation(
     # the prediction for the selected batch's next launch.
     current = selected_row.copy()
 
-    # User filters can broaden or narrow benchmark context, but selected program remains fixed.
-    use_vertical = selected_vertical if vertical == "Auto" else vertical
-    use_category = selected_category if category == "Auto" else category
+    # Benchmark context is derived only from the selected program's own attributes.
+    # UI vertical/category controls are discovery filters for the program-code list;
+    # they must never alter training data or peer benchmark selection.
+    use_vertical = selected_vertical
+    use_category = selected_category
     vertical_peers = data[data.tech_management.astype(str).eq(use_vertical)].copy()
     category_peers = vertical_peers[vertical_peers.category.astype(str).eq(use_category)].copy()
+    category_fallback = False
+    vertical_fallback = False
     if len(category_peers) < 8:
         category_peers = data[data.category.astype(str).eq(use_category)].copy()
+        category_fallback = True
     if len(vertical_peers) < 12:
         vertical_peers = data.copy()
+        vertical_fallback = True
 
     scored = _score_cohorts(data, weights)
     # Exclude tiny-denominator batches from benchmark model fitting to avoid inflated rates.
@@ -428,9 +445,26 @@ def build_optimal_launch_recommendation(
             prev, now = fam.iloc[i-1], fam.iloc[i]
             if pd.notna(prev.get("leads")) and prev.get("leads", 0) > 0 and pd.notna(now.get("leads")):
                 growths.append(float(now.leads / prev.leads - 1))
-    lead_growth = float(np.clip(np.median(growths), -0.10, 0.20)) if growths else 0.0
-    # Volume weight can move the growth assumption, bounded to avoid implausible leaps.
-    lead_growth = float(np.clip(lead_growth * (0.75 + 0.5 * weights.get("volume", 0.20) / max(sum(weights.values()), 1e-9) * 5), -0.10, 0.25))
+    historical_lead_growth = float(np.clip(np.median(growths), -0.10, 0.20)) if growths else 0.0
+    # Volume weight can move the historical growth assumption, bounded to avoid implausible leaps.
+    historical_lead_growth = float(np.clip(
+        historical_lead_growth * (
+            0.75 + 0.5 * weights.get("volume", 0.20) / max(sum(weights.values()), 1e-9) * 5
+        ), -0.10, 0.25
+    ))
+
+    # Optional external market intelligence: blend the program's historical lead trend
+    # with India's higher-education market CAGR. This affects only the selected program's
+    # lead-growth trajectory; it does not alter overall model training or peer filtering.
+    applied_market_weight = (
+        float(np.clip(market_weight, 0.0, 30.0)) / 100.0
+        if market_intel_enabled else 0.0
+    )
+    market_growth_rate = float(market_growth_rate)
+    lead_growth = (
+        historical_lead_growth * (1.0 - applied_market_weight)
+        + market_growth_rate * applied_market_weight
+    )
 
     # Gradual target convergence: close 30%, 55%, then 75% of the gap to the target.
     convergence = [0.30, 0.55, 0.75]
@@ -524,6 +558,12 @@ def build_optimal_launch_recommendation(
         "history_count": len(selected_family),
         "overall_program_count": len(data),
         "training_count": len(training),
+        "vertical_peer_count": len(vertical_peers),
+        "category_peer_count": len(category_peers),
+        "category_fallback": category_fallback,
+        "vertical_fallback": vertical_fallback,
+        "benchmark_vertical": use_vertical,
+        "benchmark_category": use_category,
         "method": method,
         "baseline": baseline,
         "targets": targets,
@@ -531,6 +571,13 @@ def build_optimal_launch_recommendation(
         "references": references,
         "diagnostics": pd.DataFrame(diagnostics),
         "lead_growth": lead_growth,
+        "historical_lead_growth": historical_lead_growth,
+        "market_intel_enabled": bool(market_intel_enabled),
+        "market_weight_applied": applied_market_weight * 100.0,
+        "market_growth_rate": market_growth_rate,
+        "market_growth_source": INDIA_HIGHER_EDUCATION_SOURCE,
+        "india_advertising_growth_2026": INDIA_ADVERTISING_GROWTH_2026,
+        "india_advertising_source": INDIA_ADVERTISING_SOURCE,
     }
 
 
@@ -559,33 +606,73 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
             st.error("No valid program codes were found in the overall business dataset.")
             return
 
-        # This selector is intentionally independent of Program Analysis' New Batch filter.
-        # It defaults to the latest naturally sorted code in the overall dataset; Streamlit
-        # session state owns this selection separately from the main analysis widgets.
-        program_codes = overall_programs["program_code"].dropna().astype(str).str.strip()
+        # These are discovery filters only: they narrow the independent program-code
+        # list. They do not change the overall-business training set or peer benchmarks.
+        vertical_values = sorted(
+            {str(v).strip() for v in overall_programs["tech_management"].dropna().tolist() if str(v).strip()},
+            key=str.casefold,
+        )
+        vertical_options = ["All verticals"] + vertical_values
+        selected_vertical_filter = st.selectbox(
+            "Filter program codes by vertical",
+            options=vertical_options,
+            index=0,
+            key="optimal_program_vertical_filter",
+            help="Filters only the program/batch list below. It does not change model training or benchmarking.",
+        )
+
+        code_pool = overall_programs.copy()
+        if selected_vertical_filter != "All verticals":
+            code_pool = code_pool[
+                code_pool.tech_management.astype(str).str.strip().eq(selected_vertical_filter)
+            ]
+
+        category_values = sorted(
+            {str(v).strip() for v in code_pool["category"].dropna().tolist() if str(v).strip()},
+            key=str.casefold,
+        )
+        category_options = ["All categories"] + category_values
+        category_key = "optimal_program_category_filter"
+        if st.session_state.get(category_key) not in category_options:
+            st.session_state[category_key] = "All categories"
+        selected_category_filter = st.selectbox(
+            "Filter program codes by category",
+            options=category_options,
+            index=0,
+            key=category_key,
+            help="Further narrows the program/batch list. It does not change model training or benchmarking.",
+        )
+        if selected_category_filter != "All categories":
+            code_pool = code_pool[
+                code_pool.category.astype(str).str.strip().eq(selected_category_filter)
+            ]
+
+        program_codes = code_pool["program_code"].dropna().astype(str).str.strip()
         program_codes = sorted(
             {code for code in program_codes.tolist() if code},
             key=lambda value: [int(part) if part.isdigit() else part.lower()
                                for part in re.split(r"(\d+)", value)],
         )
         if not program_codes:
-            st.error("No selectable program codes were found in the overall business dataset.")
+            st.warning("No program codes match the selected vertical/category filters. Broaden the filters to see more programs.")
             return
 
-        default_index = len(program_codes) - 1
+        # Keep the independent selection valid when a user changes either list filter.
+        selector_key = "optimal_launch_program_code"
+        if st.session_state.get(selector_key) not in program_codes:
+            st.session_state[selector_key] = program_codes[-1]
+
         launch_selected_code = st.selectbox(
             "Program code / batch",
             options=program_codes,
-            index=default_index,
-            key="optimal_launch_program_code",
-            help="Independent of the New Batch selection in Program Analysis. This selection controls only Optimal Launch Metrics.",
+            key=selector_key,
+            help="Independent of Program Analysis. This selection controls only Optimal Launch Metrics.",
         )
-        st.caption("This program/batch selector is independent of Program Analysis. Changing it will not change the main analysis selection.")
-
-        next_code = infer_next_batch_code(launch_selected_code)
-        if not next_code:
-            st.warning("The selected program code does not end in a number, so the next batch code cannot be inferred.")
-            return
+        st.caption(
+            "These vertical/category filters only help find a program code in the list. "
+            "They do not filter the model-training data or change benchmark logic. "
+            "The selected program's own vertical/category determine its peer context."
+        )
 
         selected_rows = overall_programs[
             overall_programs.program_code.astype(str).eq(str(launch_selected_code))
@@ -597,6 +684,12 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
             )
             return
         selected_row = selected_rows.iloc[0]
+
+        next_code = infer_next_batch_code(launch_selected_code)
+        if not next_code:
+            st.warning("The selected program code does not end in a number, so the next batch code cannot be inferred.")
+            return
+
         st.markdown(f"**Predicted next launch:** `{next_code}`")
         st.caption(
             "Overall business data is used for training and benchmarking. Targets improve gradually toward relevant peer performance; forecasts are planning scenarios, not guaranteed results."
@@ -625,36 +718,80 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
                 "Set at least one weight above zero."
             )
 
-        vertical_options = ["Auto"] + sorted(overall_programs.tech_management.dropna().astype(str).unique().tolist())
-        category_options = ["Auto"] + sorted(overall_programs.category.dropna().astype(str).unique().tolist())
-        selected_vertical = str(selected_row.get("tech_management", "Unknown"))
-        selected_category = str(selected_row.get("category", "Unknown"))
-        c1, c2 = st.columns(2)
-        with c1:
-            vertical = st.selectbox(
-                "Benchmark vertical", vertical_options,
-                index=0, key="optimal_benchmark_vertical",
+        st.markdown("#### External Market Intelligence")
+        market_intel_enabled = st.checkbox(
+            "Include India market growth in this program's launch forecast",
+            value=False,
+            key="optimal_market_intel_enabled",
+            help="When enabled, blends the selected program's historical lead growth with India's higher-education market growth proxy. It does not retrain or filter the overall-business model.",
+        )
+        market_weight = 0.0
+        if market_intel_enabled:
+            market_weight = st.slider(
+                "External market intelligence weightage",
+                min_value=0,
+                max_value=30,
+                value=15,
+                step=5,
+                key="optimal_market_intel_weight",
+                help="Share of the selected program's lead-growth assumption influenced by the external education-market growth proxy.",
             )
-        with c2:
-            category = st.selectbox(
-                "Benchmark category", category_options,
-                index=0, key="optimal_benchmark_category",
+            st.caption(
+                f"Additional market weightage applied to `{launch_selected_code}`: **{market_weight}%**. "
+                f"India higher-education market growth proxy: **{INDIA_HIGHER_EDUCATION_CAGR:.1%} CAGR** "
+                "(2024–2033, IBEF)."
+            )
+            st.caption(
+                f"India advertising / marketing market growth: **{INDIA_ADVERTISING_GROWTH_2026:.1%} in 2026** "
+                "(WPP Media mid-year forecast). This is contextual information, not the education-market "
+                "growth rate used in the forecast blend."
+            )
+            st.caption(
+                f"Sources: [IBEF – Education industry outlook]({INDIA_HIGHER_EDUCATION_SOURCE}) · "
+                f"[WPP Media – India advertising forecast]({INDIA_ADVERTISING_SOURCE})"
             )
 
         if st.button("✦ Generate 3-Year Launch Plan", key="get_optimal_launch_metrics", type="primary", disabled=weight_total == 0):
             with st.spinner("Training on overall business data and building a gradual peer-aware launch plan..."):
                 result = build_optimal_launch_recommendation(
-                    overall_df, launch_selected_code, weights, vertical=vertical, category=category
+                    overall_df,
+                    launch_selected_code,
+                    weights,
+                    market_intel_enabled=market_intel_enabled,
+                    market_weight=market_weight,
+                    market_growth_rate=INDIA_HIGHER_EDUCATION_CAGR,
                 )
             if result.get("error"):
                 st.warning(result["error"])
                 return
 
             st.markdown(f"#### Recommended launch plan for `{result['next_code']}`")
+            if result.get("market_intel_enabled"):
+                st.info(
+                    f"External market intelligence is ON: **{result['market_weight_applied']:.0f}%** "
+                    f"weight applied to the lead-growth assumption. "
+                    f"Historical lead-growth signal: {result['historical_lead_growth']:.1%}; "
+                    f"education-market proxy: {result['market_growth_rate']:.1%}; "
+                    f"market-adjusted lead-growth assumption: {result['lead_growth']:.1%}."
+                )
+            else:
+                st.caption("External market intelligence is OFF. The forecast uses the existing internal-data methodology.")
             st.caption(
                 f"Program: {result['program_name']} · {result['vertical']} / {result['category']} · "
                 f"Overall batches: {result['overall_program_count']:,} · Training cohort: {result['training_count']:,} · "
                 f"Selected-program history: {result['history_count']} · {result['method']}"
+            )
+            fallback_notes = []
+            if result.get("category_fallback"):
+                fallback_notes.append("category peers broadened across verticals (small within-vertical sample)")
+            if result.get("vertical_fallback"):
+                fallback_notes.append("vertical benchmark fell back to overall business data (small vertical sample)")
+            st.caption(
+                f"Benchmark peer context: {result.get('benchmark_vertical', result['vertical'])} / "
+                f"{result.get('benchmark_category', result['category'])} · "
+                f"Category peers: {result.get('category_peer_count', 0):,} · "
+                f"Vertical peers: {result.get('vertical_peer_count', 0):,}"
+                + (f" · Fallback: {'; '.join(fallback_notes)}" if fallback_notes else " · No fallback triggered.")
             )
 
             baseline = result["baseline"]
