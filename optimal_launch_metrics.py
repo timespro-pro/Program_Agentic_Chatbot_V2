@@ -10,6 +10,10 @@ Forecasts are planning estimates, not guarantees. Missing data is not treated as
 from __future__ import annotations
 
 import re
+import os
+import json
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -56,12 +60,296 @@ METRIC_LABELS = {
 
 
 
-# External India market indicators (source-backed; refreshed manually with dated research).
-# The higher-education CAGR is used as a broad market-demand proxy for education programs.
-INDIA_HIGHER_EDUCATION_CAGR = 0.081
-INDIA_HIGHER_EDUCATION_SOURCE = "https://www.ibef.org/industry/education-presentation"
+# Market intelligence is maintained as a local JSON cache, separate from model-training data.
+MARKET_INTELLIGENCE_PATH = BASE_DIR / "data" / "market_intelligence.json"
+MARKET_INTELLIGENCE_BACKUP_DIR = BASE_DIR / "data" / "market_intelligence_backups"
 INDIA_ADVERTISING_GROWTH_2026 = 0.088
-INDIA_ADVERTISING_SOURCE = "https://www.wppmedia.com/zh/news/this-year-next-year-india-midyear-2026"
+INDIA_ADVERTISING_SOURCE = "https://www.wppmedia.com/news/this-year-next-year-india-midyear-2026"
+
+
+def load_market_intelligence() -> dict[str, Any]:
+    """Read the local market-intelligence cache. No network call occurs during normal app use."""
+    try:
+        with MARKET_INTELLIGENCE_PATH.open("r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        return payload if isinstance(payload, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _market_api_key() -> str:
+    """Resolve the OpenAI key from Streamlit secrets first, then environment variables."""
+    try:
+        import streamlit as st
+        key = st.secrets.get("OPENAI_API_KEY", "")
+        if key:
+            return str(key)
+    except Exception:
+        pass
+    return os.getenv("OPENAI_API_KEY", "")
+
+
+def _extract_json_object(text: str) -> dict[str, Any]:
+    """Parse a JSON object from model output, tolerating a surrounding Markdown fence."""
+    raw = (text or "").strip()
+    raw = re.sub(r"^```(?:json)?\s*", "", raw, flags=re.IGNORECASE)
+    raw = re.sub(r"\s*```$", "", raw)
+    first, last = raw.find("{"), raw.rfind("}")
+    if first < 0 or last <= first:
+        raise ValueError("AI response did not contain a JSON object.")
+    payload = json.loads(raw[first:last + 1])
+    if not isinstance(payload, dict):
+        raise ValueError("AI response must be a JSON object.")
+    return payload
+
+
+def _validate_market_profile(profile: dict[str, Any], label: str) -> None:
+    """Reject incomplete or implausible profiles before they can replace the cache."""
+    required_text = ("market_name", "growth_metric", "source_name", "source_url", "source_date")
+    for field in required_text:
+        if not str(profile.get(field, "")).strip():
+            raise ValueError(f"{label}: missing required field '{field}'.")
+    url = str(profile["source_url"]).strip()
+    if not url.startswith("https://"):
+        raise ValueError(f"{label}: source_url must be an HTTPS URL.")
+    try:
+        growth = float(profile["growth_pct"])
+        relevance = float(profile["relevance"])
+        confidence = float(profile["confidence"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError(f"{label}: growth_pct, relevance and confidence must be numeric.")
+    if not -20 <= growth <= 100:
+        raise ValueError(f"{label}: growth_pct {growth} is outside the accepted -20 to 100 range.")
+    if not 0 <= relevance <= 1 or not 0 <= confidence <= 1:
+        raise ValueError(f"{label}: relevance and confidence must be between 0 and 1.")
+
+
+def _atomic_write_market_cache(payload: dict[str, Any]) -> None:
+    """Back up the previous cache and atomically replace it only after validation."""
+    MARKET_INTELLIGENCE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if MARKET_INTELLIGENCE_PATH.exists():
+        MARKET_INTELLIGENCE_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        backup_path = MARKET_INTELLIGENCE_BACKUP_DIR / f"market_intelligence_{stamp}.json"
+        backup_path.write_bytes(MARKET_INTELLIGENCE_PATH.read_bytes())
+
+    fd, temp_name = tempfile.mkstemp(
+        prefix="market_intelligence_", suffix=".json",
+        dir=str(MARKET_INTELLIGENCE_PATH.parent),
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        os.replace(temp_name, MARKET_INTELLIGENCE_PATH)
+    finally:
+        if os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def refresh_market_intelligence_with_ai(
+    categories: list[str] | None = None,
+    verticals: list[str] | None = None,
+) -> dict[str, Any]:
+    """
+    Research current India market indicators using OpenAI web search, validate the
+    returned profiles, and atomically replace the local JSON cache.
+
+    The existing cache is left untouched if the API call or validation fails.
+    """
+    api_key = _market_api_key()
+    if not api_key:
+        raise RuntimeError(
+            "OPENAI_API_KEY is not configured. Add it to Streamlit Secrets or the deployment environment."
+        )
+
+    existing = load_market_intelligence()
+    category_names = sorted(set(categories or existing.get("category_profiles", {}).keys()))
+    vertical_names = sorted(set(verticals or existing.get("vertical_fallbacks", {}).keys()))
+    if not category_names:
+        raise RuntimeError("No program categories were found to research.")
+
+    try:
+        import streamlit as st
+        model = st.secrets.get("OPENAI_MODEL", "gpt-5.6")
+    except Exception:
+        model = os.getenv("OPENAI_MODEL", "gpt-5.6")
+
+    prompt = f"""
+Research current, credible India-specific market intelligence for executive education,
+professional education and the following TimesPro program taxonomy.
+
+CATEGORIES: {json.dumps(category_names, ensure_ascii=False)}
+VERTICALS: {json.dumps(vertical_names, ensure_ascii=False)}
+
+Return ONE complete JSON object only, with this schema:
+{{
+  "schema_version": 1,
+  "last_updated": "YYYY-MM-DD",
+  "country": "India",
+  "india_advertising_growth_pct": number,
+  "india_advertising_source": "https://...",
+  "default_profile": PROFILE,
+  "vertical_fallbacks": {{"vertical name": PROFILE}},
+  "category_profiles": {{"exact category name": PROFILE}}
+}}
+
+Each PROFILE must contain:
+market_name, growth_pct (numeric percentage, not decimal),
+growth_metric (state whether CAGR, annual growth, spending growth, hiring growth, etc.),
+source_name, source_url (direct HTTPS source), source_date (publication date),
+relevance (0 to 1), confidence (0 to 1), relevance_label, confidence_label,
+scope_note, match_label, and forecast_period where available.
+
+RESEARCH RULES:
+- Use web search. Prefer official Indian government sources, regulators, industry bodies,
+  credible associations and established research providers.
+- Research each category according to its actual education / professional learning
+  demand context. Do not assign one generic rate to every category.
+- Distinguish direct education-market growth from adjacent industry indicators.
+  For example, IT spending growth is NOT AI course enrolment growth.
+- Do not invent numbers, dates, sources or URLs. If no credible category-specific
+  metric is found, retain a conservative broad India higher-education fallback and
+  clearly label the category data gap with low relevance.
+- Do not treat a market size as a growth rate.
+- Prefer the newest source that clearly states the metric and forecast period.
+- Include the direct source URL and publication date for every profile.
+- Keep category keys exactly as supplied. Return all requested category keys and
+  all requested vertical keys, even if some must use a clearly labelled fallback.
+- Set relevance lower for adjacent-industry proxies and confidence lower when only
+  one commercial research provider supports the estimate.
+- `india_advertising_growth_pct` is contextual only; it must not be confused with
+  education-market growth.
+- Do not add markdown, explanations, citations outside JSON, or code fences.
+"""
+
+    try:
+        from openai import OpenAI
+        client = OpenAI(api_key=api_key, timeout=180.0, max_retries=1)
+        response = client.responses.create(
+            model=model,
+            tools=[{"type": "web_search_preview"}],
+            instructions=(
+                "You are an India market-intelligence research analyst. Research current sources "
+                "using web search. Return valid JSON only. Never fabricate market figures or sources. "
+                "Clearly label adjacent-industry proxies and data gaps."
+            ),
+            input=prompt,
+            max_output_tokens=14000,
+        )
+        generated = _extract_json_object(response.output_text or "")
+    except Exception as exc:
+        raise RuntimeError(f"AI market research failed: {exc}") from exc
+
+    # Preserve existing data if the model omits a profile; only replace with validated entries.
+    updated = dict(existing)
+    updated.update({
+        "schema_version": 1,
+        "last_updated": datetime.now().strftime("%Y-%m-%d"),
+        "country": "India",
+    })
+
+    candidate_default = generated.get("default_profile")
+    if not isinstance(candidate_default, dict):
+        raise ValueError("Refresh was not applied: AI did not return a default India market profile.")
+    _validate_market_profile(candidate_default, "default_profile")
+    updated["default_profile"] = candidate_default
+
+    for collection in ("vertical_fallbacks", "category_profiles"):
+        generated_collection = generated.get(collection, {})
+        if not isinstance(generated_collection, dict):
+            raise ValueError(f"AI response has an invalid '{collection}' object.")
+        old_collection = dict(existing.get(collection, {}))
+        validated_count = 0
+        for key, candidate in generated_collection.items():
+            if key not in (vertical_names if collection == "vertical_fallbacks" else category_names):
+                continue
+            if not isinstance(candidate, dict):
+                continue
+            _validate_market_profile(candidate, f"{collection}.{key}")
+            old_collection[key] = candidate
+            validated_count += 1
+
+        # Require every requested taxonomy item to be present and validated before replacement.
+        required_keys = vertical_names if collection == "vertical_fallbacks" else category_names
+        missing = [key for key in required_keys if key not in old_collection]
+        missing_updates = [key for key in required_keys if key not in generated_collection]
+        if missing or missing_updates:
+            affected = missing_updates or missing
+            raise ValueError(
+                f"Refresh was not applied: AI did not return complete profiles for "
+                f"{', '.join(affected[:8])}."
+            )
+        if validated_count == 0 and required_keys:
+            raise ValueError(f"AI returned no validated updates for '{collection}'.")
+        updated[collection] = old_collection
+
+    ad_growth = generated.get("india_advertising_growth_pct")
+    ad_source = generated.get("india_advertising_source")
+    if ad_growth is not None:
+        ad_growth = float(ad_growth)
+        if not -20 <= ad_growth <= 100:
+            raise ValueError("India advertising growth value is outside the accepted range.")
+        updated["india_advertising_growth_pct"] = ad_growth
+    if isinstance(ad_source, str) and ad_source.startswith("https://"):
+        updated["india_advertising_source"] = ad_source
+
+    updated["refresh_metadata"] = {
+        "refresh_method": "OpenAI Responses API with web search",
+        "model": model,
+        "refreshed_at_utc": datetime.now(timezone.utc).isoformat(),
+        "category_profiles_refreshed": len(generated.get("category_profiles", {})),
+        "vertical_profiles_refreshed": len(generated.get("vertical_fallbacks", {})),
+        "requires_human_review": True,
+    }
+
+    _atomic_write_market_cache(updated)
+    return {
+        "last_updated": updated["last_updated"],
+        "category_profiles_refreshed": updated["refresh_metadata"]["category_profiles_refreshed"],
+        "vertical_profiles_refreshed": updated["refresh_metadata"]["vertical_profiles_refreshed"],
+        "path": str(MARKET_INTELLIGENCE_PATH),
+        "requires_human_review": True,
+    }
+
+
+def recommend_market_weight(growth_pct: float, relevance: float, confidence: float) -> int:
+    """Dynamic 5–30% influence based on growth, program relevance and source confidence."""
+    growth_score = float(np.clip(max(growth_pct, 0.0) / 30.0, 0.0, 1.0))
+    relevance_score = float(np.clip(relevance, 0.0, 1.0))
+    confidence_score = float(np.clip(confidence, 0.0, 1.0))
+    score = 0.45 * growth_score + 0.35 * relevance_score + 0.20 * confidence_score
+    raw_weight = 5.0 + 25.0 * score
+    return int(np.clip(5 * round(raw_weight / 5), 5, 30))
+
+
+def get_market_profile(vertical: str, category: str) -> dict[str, Any]:
+    """Resolve category-specific market data, then vertical/global fallback."""
+    data = load_market_intelligence()
+    profiles = data.get("category_profiles", {})
+    key = str(category or "").strip()
+    profile = profiles.get(key)
+    matched_level = "category" if profile else "fallback"
+    if not profile:
+        profile = data.get("vertical_fallbacks", {}).get(str(vertical or "").strip())
+    if not profile:
+        profile = data.get("default_profile", {})
+    profile = dict(profile or {})
+    growth_pct = float(profile.get("growth_pct", 8.1))
+    relevance = float(profile.get("relevance", 0.30))
+    confidence = float(profile.get("confidence", 0.50))
+    profile["recommended_weight"] = recommend_market_weight(growth_pct, relevance, confidence)
+    if "broad education fallback" in str(profile.get("match_label", "")).lower():
+        profile["recommended_weight"] = min(profile["recommended_weight"], 10)
+    profile["matched_level"] = matched_level
+    profile["match_label"] = profile.get(
+        "match_label", "Category-mapped market indicator" if matched_level == "category" else "Fallback proxy"
+    )
+    profile["market_growth_rate"] = growth_pct / 100.0
+    profile["advertising_growth_pct"] = float(data.get("india_advertising_growth_pct", 8.8))
+    profile["advertising_source_url"] = data.get("india_advertising_source", INDIA_ADVERTISING_SOURCE)
+    profile["data_last_updated"] = data.get("last_updated", "Not recorded")
+    return profile
 
 def infer_next_batch_code(selected_code: str) -> str:
     code = str(selected_code or "").strip()
@@ -340,7 +628,8 @@ def build_optimal_launch_recommendation(
     category: str = "Auto",
     market_intel_enabled: bool = False,
     market_weight: float = 15.0,
-    market_growth_rate: float = INDIA_HIGHER_EDUCATION_CAGR,
+    market_growth_rate: float = 0.081,
+    market_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     next_code = infer_next_batch_code(selected_code)
     data = consolidate_overall_data(overall_df)
@@ -575,7 +864,8 @@ def build_optimal_launch_recommendation(
         "market_intel_enabled": bool(market_intel_enabled),
         "market_weight_applied": applied_market_weight * 100.0,
         "market_growth_rate": market_growth_rate,
-        "market_growth_source": INDIA_HIGHER_EDUCATION_SOURCE,
+        "market_profile": dict(market_profile or {}),
+        "market_growth_source": (market_profile or {}).get("source_url", ""),
         "india_advertising_growth_2026": INDIA_ADVERTISING_GROWTH_2026,
         "india_advertising_source": INDIA_ADVERTISING_SOURCE,
     }
@@ -719,36 +1009,117 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
             )
 
         st.markdown("#### External Market Intelligence")
+        cache_snapshot = load_market_intelligence()
+        refresh_col, status_col = st.columns([1, 2])
+        with refresh_col:
+            if st.button(
+                "↻ Reload India Market Intelligence",
+                key="reload_india_market_intelligence",
+                help="Uses AI web research to refresh category and vertical indicators, validates the result, then replaces the local JSON cache.",
+                use_container_width=True,
+            ):
+                try:
+                    with st.spinner(
+                        "Researching current India market indicators, checking sources and validating category mappings..."
+                    ):
+                        refresh_result = refresh_market_intelligence_with_ai(
+                            categories=sorted(
+                                {
+                                    str(value).strip()
+                                    for value in overall_programs["category"].dropna().tolist()
+                                    if str(value).strip()
+                                }
+                            ),
+                            verticals=sorted(
+                                {
+                                    str(value).strip()
+                                    for value in overall_programs["tech_management"].dropna().tolist()
+                                    if str(value).strip()
+                                }
+                            ),
+                        )
+                    st.success(
+                        "Market intelligence cache refreshed: "
+                        f"{refresh_result['category_profiles_refreshed']} categories and "
+                        f"{refresh_result['vertical_profiles_refreshed']} verticals."
+                    )
+                    st.warning(
+                        "Review source URLs, publication dates and proxy definitions before relying on refreshed figures. "
+                        "The previous cache has been backed up locally."
+                    )
+                    st.rerun()
+                except Exception as exc:
+                    st.error(
+                        f"Market intelligence refresh failed. The previous cached data was preserved. Details: {exc}"
+                    )
+        with status_col:
+            st.caption(
+                f"Cached dataset last updated: **{cache_snapshot.get('last_updated', 'Not recorded')}** · "
+                "Normal runs read the local JSON cache and do not perform web research."
+            )
+
         market_intel_enabled = st.checkbox(
             "Include India market growth in this program's launch forecast",
             value=False,
             key="optimal_market_intel_enabled",
-            help="When enabled, blends the selected program's historical lead growth with India's higher-education market growth proxy. It does not retrain or filter the overall-business model.",
+            help="Uses market evidence mapped to the selected program category. It does not retrain the overall-business model.",
         )
-        market_weight = 0.0
+        market_profile = get_market_profile(
+            str(selected_row.get("tech_management", "Unknown")),
+            str(selected_row.get("category", "Unknown")),
+        )
+        market_weight = float(market_profile.get("recommended_weight", 10))
         if market_intel_enabled:
-            market_weight = st.slider(
-                "External market intelligence weightage",
-                min_value=0,
-                max_value=30,
-                value=15,
-                step=5,
-                key="optimal_market_intel_weight",
-                help="Share of the selected program's lead-growth assumption influenced by the external education-market growth proxy.",
+            st.markdown(f"**Market profile: {market_profile.get('market_name', 'India relevant market')}**")
+            st.caption(
+                f"Mapped from selected program: {selected_row.get('tech_management', 'Unknown')} / "
+                f"{selected_row.get('category', 'Unknown')} · {market_profile.get('match_label', 'Fallback proxy')}"
+            )
+            st.metric(
+                "Relevant India market growth indicator",
+                f"{market_profile.get('growth_pct', 8.1):.1f}%",
+                help=str(market_profile.get("growth_metric", "Market growth proxy")),
+            )
+            mode = st.radio(
+                "Market weightage mode",
+                ["Automatic (recommended)", "Manual override"],
+                horizontal=True,
+                key="optimal_market_weight_mode",
+            )
+            if mode == "Manual override":
+                market_weight = st.slider(
+                    "External market intelligence weightage",
+                    min_value=5, max_value=30,
+                    value=int(market_profile.get("recommended_weight", 10)),
+                    step=5,
+                    key="optimal_market_intel_manual_weight",
+                    help="Overrides the automatically recommended influence for this forecast only.",
+                )
+            else:
+                st.caption(
+                "Automatic weightage uses market growth (45%), program relevance (35%) and source confidence (20%); "
+                "the resulting influence is rounded to 5-point steps and bounded between 5% and 30%."
             )
             st.caption(
-                f"Additional market weightage applied to `{launch_selected_code}`: **{market_weight}%**. "
-                f"India higher-education market growth proxy: **{INDIA_HIGHER_EDUCATION_CAGR:.1%} CAGR** "
-                "(2024–2033, IBEF)."
+                f"Applied external market weight: **{market_weight:.0f}%** · "
+                f"Program relevance: **{market_profile.get('relevance_label', 'Moderate')}** · "
+                f"Source confidence: **{market_profile.get('confidence_label', 'Medium')}**"
             )
+            if market_profile.get("scope_note"):
+                st.caption(f"Interpretation: {market_profile['scope_note']}")
+            if market_profile.get("secondary_signal"):
+                st.caption(f"Supporting signal: {market_profile['secondary_signal']}")
             st.caption(
-                f"India advertising / marketing market growth: **{INDIA_ADVERTISING_GROWTH_2026:.1%} in 2026** "
-                "(WPP Media mid-year forecast). This is contextual information, not the education-market "
-                "growth rate used in the forecast blend."
+                f"India advertising / marketing market growth: **{market_profile.get('advertising_growth_pct', 8.8):.1f}% in 2026** "
+                "(context only; not substituted for the selected category's market indicator)."
             )
+            source_name = market_profile.get("source_name", "Market research source")
+            source_url = market_profile.get("source_url", "")
+            if source_url:
+                st.markdown(f"Source: [{source_name}]({source_url}) · Data reviewed: {market_profile.get('source_date', 'Not stated')}")
             st.caption(
-                f"Sources: [IBEF – Education industry outlook]({INDIA_HIGHER_EDUCATION_SOURCE}) · "
-                f"[WPP Media – India advertising forecast]({INDIA_ADVERTISING_SOURCE})"
+                f"Market dataset last updated: {market_profile.get('data_last_updated', 'Not recorded')}. "
+                "Market indicators are proxies for addressable demand, not guaranteed program enrolment growth."
             )
 
         if st.button("✦ Generate 3-Year Launch Plan", key="get_optimal_launch_metrics", type="primary", disabled=weight_total == 0):
@@ -759,7 +1130,8 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
                     weights,
                     market_intel_enabled=market_intel_enabled,
                     market_weight=market_weight,
-                    market_growth_rate=INDIA_HIGHER_EDUCATION_CAGR,
+                    market_growth_rate=market_profile.get("market_growth_rate", 0.081),
+                    market_profile=market_profile,
                 )
             if result.get("error"):
                 st.warning(result["error"])
@@ -771,7 +1143,8 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
                     f"External market intelligence is ON: **{result['market_weight_applied']:.0f}%** "
                     f"weight applied to the lead-growth assumption. "
                     f"Historical lead-growth signal: {result['historical_lead_growth']:.1%}; "
-                    f"education-market proxy: {result['market_growth_rate']:.1%}; "
+                    f"{result.get('market_profile', {}).get('market_name', 'Selected market')} indicator: "
+                    f"{result['market_growth_rate']:.1%}; "
                     f"market-adjusted lead-growth assumption: {result['lead_growth']:.1%}."
                 )
             else:
