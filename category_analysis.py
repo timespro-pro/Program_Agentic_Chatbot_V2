@@ -847,120 +847,6 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
             comparison[x] = comparison[x].map(p)
     st.dataframe(comparison, use_container_width=True, hide_index=True)
 
-    # 2. Program fee year-over-year comparison (one fee per distinct program code).
-    st.markdown("### 2. Program fees — year-over-year comparison")
-    st.caption(
-        "Average fees use total_program_fees_f (the available final-fee field; there is no exact "
-        "program_fees_f column in the supplied CSV). One fee is counted per distinct program code. "
-        "The table also compares average enrolments per program and L2E to assess whether fee changes "
-        "coincide with changes in business outcomes."
-    )
-    fee_verticals, fee_categories, fee_current_fy, fee_previous_fy = _build_program_fee_yoy(raw_df)
-    if fee_verticals.empty:
-        st.info(
-            "Program-fee comparison is unavailable. Required fields: program_code, "
-            "financial_year, total_program_fees_f and a vertical field."
-        )
-    else:
-        # Keep the vertical summary within the currently selected vertical scope.
-        visible_verticals = fee_verticals[
-            fee_verticals["Vertical"].astype(str).isin(selected_verticals)
-        ].copy()
-        vertical_columns = [
-            "Vertical",
-            f"{fee_current_fy} Avg Fees (lakhs)",
-            f"{fee_previous_fy} Avg Fees (lakhs)",
-            "Fee %Diff",
-            f"{fee_current_fy} Program Codes",
-            f"{fee_previous_fy} Program Codes",
-            "Program Codes %Diff",
-            f"{fee_current_fy} Avg Enrollments/Program",
-            f"{fee_previous_fy} Avg Enrollments/Program",
-            "Avg Enrollments/Program %Diff",
-            f"{fee_current_fy} L2E",
-            f"{fee_previous_fy} L2E",
-            "L2E Change (pp)",
-        ]
-        vertical_display = visible_verticals[[c for c in vertical_columns if c in visible_verticals]].copy()
-        st.dataframe(
-            vertical_display,
-            use_container_width=True,
-            hide_index=True,
-            column_config={
-                f"{fee_current_fy} Avg Fees (lakhs)": st.column_config.NumberColumn(format="%.2f"),
-                f"{fee_previous_fy} Avg Fees (lakhs)": st.column_config.NumberColumn(format="%.2f"),
-                "Fee %Diff": st.column_config.NumberColumn(format="%.2f%%"),
-                "Program Codes %Diff": st.column_config.NumberColumn(format="%.2f%%"),
-                f"{fee_current_fy} L2E": st.column_config.NumberColumn(format="%.2f%%"),
-                f"{fee_previous_fy} L2E": st.column_config.NumberColumn(format="%.2f%%"),
-                "L2E Change (pp)": st.column_config.NumberColumn(format="%.2f"),
-            },
-        )
-
-        category_title_col, category_filter_col = st.columns([3, 1])
-        with category_filter_col:
-            category_vertical_options = sorted(
-                visible_verticals["Vertical"].dropna().astype(str).unique().tolist()
-            )
-            default_vertical = (
-                "Management" if "Management" in category_vertical_options
-                else (category_vertical_options[0] if category_vertical_options else None)
-            )
-            fee_category_vertical = st.selectbox(
-                "Vertical",
-                category_vertical_options,
-                index=category_vertical_options.index(default_vertical) if default_vertical else 0,
-                key="cat_fee_yoy_vertical",
-                help="Select a vertical to show every category belonging to it.",
-            ) if category_vertical_options else None
-        with category_title_col:
-            st.markdown("**Category-level fee comparison**")
-            st.caption(
-                f"Showing categories under {fee_category_vertical or 'the selected vertical'} · "
-                f"{fee_current_fy} vs {fee_previous_fy}"
-            )
-        if fee_category_vertical:
-            category_rows = fee_categories[
-                fee_categories["Vertical"].astype(str).eq(fee_category_vertical)
-            ].copy()
-            category_columns = [
-                "category",
-                f"{fee_current_fy} Avg Fees (lakhs)",
-                f"{fee_previous_fy} Avg Fees (lakhs)",
-                "Fee %Diff",
-                f"{fee_current_fy} Program Codes",
-                f"{fee_previous_fy} Program Codes",
-                "Program Codes %Diff",
-                f"{fee_current_fy} Avg Enrollments/Program",
-                f"{fee_previous_fy} Avg Enrollments/Program",
-                "Avg Enrollments/Program %Diff",
-                f"{fee_current_fy} L2E",
-                f"{fee_previous_fy} L2E",
-                "L2E Change (pp)",
-            ]
-            category_display = category_rows[[c for c in category_columns if c in category_rows]].rename(
-                columns={"category": "Category"}
-            )
-            st.dataframe(
-                category_display,
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    f"{fee_current_fy} Avg Fees (lakhs)": st.column_config.NumberColumn(format="%.2f"),
-                    f"{fee_previous_fy} Avg Fees (lakhs)": st.column_config.NumberColumn(format="%.2f"),
-                    "Fee %Diff": st.column_config.NumberColumn(format="%.2f%%"),
-                    "Program Codes %Diff": st.column_config.NumberColumn(format="%.2f%%"),
-                    f"{fee_current_fy} L2E": st.column_config.NumberColumn(format="%.2f%%"),
-                    f"{fee_previous_fy} L2E": st.column_config.NumberColumn(format="%.2f%%"),
-                    "L2E Change (pp)": st.column_config.NumberColumn(format="%.2f"),
-                },
-            )
-        st.caption(
-            "Program-code %Diff measures portfolio count change, not fee growth. Average enrolments "
-            "per program and L2E are outcome indicators; they show association alongside fee changes, "
-            "not proof that fee changes caused the outcome."
-        )
-
     # Interactive category contribution pie chart.
     # A self-contained SVG avoids optional plotting packages and supports real slice labels.
     metric_options = [
@@ -1131,7 +1017,7 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
 
 
     # 2. Category performance diagnosis
-    st.markdown("### 3. Category performance diagnosis")
+    st.markdown("### 2. Category performance diagnosis")
     for _, c in cat_table.sort_values("enrollments", ascending=False).iterrows():
         batches = batch_table[batch_table.category.astype(str) == str(c.category)]
         eligible = batches[batches.leads >= 30]
@@ -1155,7 +1041,7 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
         st.write(paragraph)
 
     # 3. Funnel performance
-    st.markdown("### 4. Funnel performance")
+    st.markdown("### 3. Funnel performance")
     total_leads = scope.leads.sum(min_count=1)
     total_warm = scope.warm_leads.sum(min_count=1)
     total_apps = scope.applications.sum(min_count=1)
@@ -1170,7 +1056,7 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
     st.dataframe(funnel, use_container_width=True, hide_index=True)
 
     # 4. Program-level year-over-year comparison (consolidated across batch codes).
-    st.markdown("### 5. Program performance — year-over-year comparison")
+    st.markdown("### 4. Program performance — year-over-year comparison")
     st.caption(
         "Batch-code suffixes are removed from program names and all corresponding batches "
         "are consolidated into one program within each financial year."
@@ -1381,7 +1267,7 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
         st.info("No data is available for the selected metric and financial-year scope.")
 
     # 5. Good vs. weak program comparison — same-category peer benchmark.
-    st.markdown("### 6. What good-performing programs do differently")
+    st.markdown("### 5. What good-performing programs do differently")
     st.caption(
         "Total batches counts all program-batch records in the category. Eligible batches "
         "counts records with at least 30 leads and a valid lead-to-enrollment rate (L2E). "
@@ -1435,7 +1321,7 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
 
         rate_cols = ["L2W", "L2A", "W2A", "A2E", "L2E"]
         good_median = {m: good[m].median() for m in rate_cols if m in good}
-        weak_median = {m: weak[m].median() for m in rate_cols if m in weak}
+        weak_median = {m: weak_cohort[m].median() for m in rate_cols if m in weak_cohort}
         comparisons.append({
             "Category": category_name,
             "Total batches": len(peer_group),
@@ -1571,7 +1457,7 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
     )
 
     # 6. What to improve
-    st.markdown("### 7. Additional improvement opportunities")
+    st.markdown("### 6. Additional improvement opportunities")
     diagnostics = built.get("diagnostics", pd.DataFrame())
     shown = 0
     if not diagnostics.empty:
@@ -1595,7 +1481,7 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
         )
 
     # 7. Commercial outcomes and data caveats
-    st.markdown("### 8. Commercial outcomes")
+    st.markdown("### 7. Commercial outcomes")
     if "gsv_cr" in batch_table and batch_table.gsv_cr.notna().any():
         gsv = batch_table.gsv_cr.sum(min_count=1)
         st.write(
@@ -1610,6 +1496,120 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
             st.caption(f"Spend is available for {coverage:.1%} of selected program batches; interpret CPL/CAC only with this coverage limitation.")
     else:
         st.write("GSV is not available for the selected program batches.")
+
+    # 9. Program fee year-over-year comparison (one fee per distinct program code).
+    st.markdown("### 8. Program fees — year-over-year comparison")
+    st.caption(
+        "Average fees use total_program_fees_f (the available final-fee field; there is no exact "
+        "program_fees_f column in the supplied CSV). One fee is counted per distinct program code. "
+        "The table also compares average enrolments per program and L2E to assess whether fee changes "
+        "coincide with changes in business outcomes."
+    )
+    fee_verticals, fee_categories, fee_current_fy, fee_previous_fy = _build_program_fee_yoy(raw_df)
+    if fee_verticals.empty:
+        st.info(
+            "Program-fee comparison is unavailable. Required fields: program_code, "
+            "financial_year, total_program_fees_f and a vertical field."
+        )
+    else:
+        # Keep the vertical summary within the currently selected vertical scope.
+        visible_verticals = fee_verticals[
+            fee_verticals["Vertical"].astype(str).isin(selected_verticals)
+        ].copy()
+        vertical_columns = [
+            "Vertical",
+            f"{fee_current_fy} Avg Fees (lakhs)",
+            f"{fee_previous_fy} Avg Fees (lakhs)",
+            "Fee %Diff",
+            f"{fee_current_fy} Program Codes",
+            f"{fee_previous_fy} Program Codes",
+            "Program Codes %Diff",
+            f"{fee_current_fy} Avg Enrollments/Program",
+            f"{fee_previous_fy} Avg Enrollments/Program",
+            "Avg Enrollments/Program %Diff",
+            f"{fee_current_fy} L2E",
+            f"{fee_previous_fy} L2E",
+            "L2E Change (pp)",
+        ]
+        vertical_display = visible_verticals[[c for c in vertical_columns if c in visible_verticals]].copy()
+        st.dataframe(
+            vertical_display,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                f"{fee_current_fy} Avg Fees (lakhs)": st.column_config.NumberColumn(format="%.2f"),
+                f"{fee_previous_fy} Avg Fees (lakhs)": st.column_config.NumberColumn(format="%.2f"),
+                "Fee %Diff": st.column_config.NumberColumn(format="%.2f%%"),
+                "Program Codes %Diff": st.column_config.NumberColumn(format="%.2f%%"),
+                f"{fee_current_fy} L2E": st.column_config.NumberColumn(format="%.2f%%"),
+                f"{fee_previous_fy} L2E": st.column_config.NumberColumn(format="%.2f%%"),
+                "L2E Change (pp)": st.column_config.NumberColumn(format="%.2f"),
+            },
+        )
+
+        category_title_col, category_filter_col = st.columns([3, 1])
+        with category_filter_col:
+            category_vertical_options = sorted(
+                visible_verticals["Vertical"].dropna().astype(str).unique().tolist()
+            )
+            default_vertical = (
+                "Management" if "Management" in category_vertical_options
+                else (category_vertical_options[0] if category_vertical_options else None)
+            )
+            fee_category_vertical = st.selectbox(
+                "Vertical",
+                category_vertical_options,
+                index=category_vertical_options.index(default_vertical) if default_vertical else 0,
+                key="cat_fee_yoy_vertical",
+                help="Select a vertical to show every category belonging to it.",
+            ) if category_vertical_options else None
+        with category_title_col:
+            st.markdown("**Category-level fee comparison**")
+            st.caption(
+                f"Showing categories under {fee_category_vertical or 'the selected vertical'} · "
+                f"{fee_current_fy} vs {fee_previous_fy}"
+            )
+        if fee_category_vertical:
+            category_rows = fee_categories[
+                fee_categories["Vertical"].astype(str).eq(fee_category_vertical)
+            ].copy()
+            category_columns = [
+                "category",
+                f"{fee_current_fy} Avg Fees (lakhs)",
+                f"{fee_previous_fy} Avg Fees (lakhs)",
+                "Fee %Diff",
+                f"{fee_current_fy} Program Codes",
+                f"{fee_previous_fy} Program Codes",
+                "Program Codes %Diff",
+                f"{fee_current_fy} Avg Enrollments/Program",
+                f"{fee_previous_fy} Avg Enrollments/Program",
+                "Avg Enrollments/Program %Diff",
+                f"{fee_current_fy} L2E",
+                f"{fee_previous_fy} L2E",
+                "L2E Change (pp)",
+            ]
+            category_display = category_rows[[c for c in category_columns if c in category_rows]].rename(
+                columns={"category": "Category"}
+            )
+            st.dataframe(
+                category_display,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    f"{fee_current_fy} Avg Fees (lakhs)": st.column_config.NumberColumn(format="%.2f"),
+                    f"{fee_previous_fy} Avg Fees (lakhs)": st.column_config.NumberColumn(format="%.2f"),
+                    "Fee %Diff": st.column_config.NumberColumn(format="%.2f%%"),
+                    "Program Codes %Diff": st.column_config.NumberColumn(format="%.2f%%"),
+                    f"{fee_current_fy} L2E": st.column_config.NumberColumn(format="%.2f%%"),
+                    f"{fee_previous_fy} L2E": st.column_config.NumberColumn(format="%.2f%%"),
+                    "L2E Change (pp)": st.column_config.NumberColumn(format="%.2f"),
+                },
+            )
+        st.caption(
+            "Program-code %Diff measures portfolio count change, not fee growth. Average enrolments "
+            "per program and L2E are outcome indicators; they show association alongside fee changes, "
+            "not proof that fee changes caused the outcome."
+        )
 
     result = {
         "categories": cat_table.to_dict(orient="records"),
