@@ -1137,6 +1137,28 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
                 st.warning(result["error"])
                 return
 
+            # Publish the generated forecast and its evidence for the shared app-wide chatbot.
+            st.session_state["optimal_launch_analysis_result"] = {
+                "selected_program_code": launch_selected_code,
+                "next_program_code": result.get("next_code"),
+                "program_name": result.get("program_name"),
+                "vertical": result.get("vertical"),
+                "category": result.get("category"),
+                "method": result.get("method"),
+                "baseline": result.get("baseline", {}),
+                "targets": result.get("targets", {}),
+                "forecast": result.get("forecast", pd.DataFrame()).to_dict(orient="records"),
+                "diagnostics": result.get("diagnostics", pd.DataFrame()).to_dict(orient="records"),
+                "peer_references": result.get("references", pd.DataFrame()).to_dict(orient="records"),
+                "market_intelligence_enabled": result.get("market_intel_enabled"),
+                "market_weight_applied_pct": result.get("market_weight_applied"),
+                "market_growth_rate": result.get("market_growth_rate"),
+                "market_profile": result.get("market_profile", {}),
+                "training_count": result.get("training_count"),
+                "category_peer_count": result.get("category_peer_count"),
+                "vertical_peer_count": result.get("vertical_peer_count"),
+            }
+
             st.markdown(f"#### Recommended launch plan for `{result['next_code']}`")
             if result.get("market_intel_enabled"):
                 st.info(

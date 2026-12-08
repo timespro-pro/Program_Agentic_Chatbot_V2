@@ -1615,12 +1615,18 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
         "categories": cat_table.to_dict(orient="records"),
         "batches": batch_table.to_dict(orient="records"),
         "diagnostics": diagnostics.to_dict(orient="records") if not diagnostics.empty else [],
+        "program_fee_yoy_verticals": fee_verticals.to_dict(orient="records") if "fee_verticals" in locals() and not fee_verticals.empty else [],
+        "program_fee_yoy_categories": fee_categories.to_dict(orient="records") if "fee_categories" in locals() and not fee_categories.empty else [],
+        "program_fee_yoy_current_fy": fee_current_fy if "fee_current_fy" in locals() else None,
+        "program_fee_yoy_previous_fy": fee_previous_fy if "fee_previous_fy" in locals() else None,
         "scope": {
             "verticals": selected_verticals, "categories": selected_categories,
             "financial_years": selected_fys, "program_codes": scope.program_code.astype(str).tolist(),
         },
     }
-    _render_category_chat(st, raw_df, scope, result)
+    # Expose this page's current scope and generated analysis to the shared app-wide chatbot.
+    st.session_state["category_analysis_result"] = result
+    st.session_state["category_analysis_context"] = _category_chat_context(raw_df, scope, result)
 
 
 def _category_chat_context(raw: pd.DataFrame, programs: pd.DataFrame, result: dict) -> str:
@@ -1683,48 +1689,3 @@ def _category_chat_context(raw: pd.DataFrame, programs: pd.DataFrame, result: di
     return "\n\n".join(parts)
 
 
-def _render_category_chat(st, raw: pd.DataFrame, programs: pd.DataFrame, result: dict) -> None:
-    """Context-aware chat with persistent session conversation history."""
-    st.markdown("---")
-    st.markdown("## Ask the Category Intelligence Agent")
-    st.caption(
-        "Ask follow-up questions about the source CSV, discovered patterns, analytical tables, "
-        "program records, or earlier questions in this conversation. The agent receives this "
-        "page's current analysis context on every turn."
-    )
-    history_key = "category_intelligence_chat_history"
-    if history_key not in st.session_state:
-        st.session_state[history_key] = []
-    for item in st.session_state[history_key]:
-        with st.chat_message(item["role"]):
-            st.markdown(item["content"])
-
-    question = st.chat_input(
-        "Ask about category patterns, programs, sources, batches or opportunities...",
-        key="category_intelligence_chat_input",
-    )
-    if not question:
-        return
-
-    st.session_state[history_key].append({"role": "user", "content": question})
-    with st.chat_message("user"):
-        st.markdown(question)
-    from agent import ask_agent
-    history = st.session_state[history_key][:-1][-12:]
-    scoped_raw = raw[raw["program_code"].astype(str).isin(programs["program_code"].astype(str))].copy() if "program_code" in raw else raw
-    context = _category_chat_context(scoped_raw, programs, result)
-    with st.chat_message("assistant"):
-        with st.spinner("Investigating the source data and previous analysis..."):
-            try:
-                answer = ask_agent(
-                    question=question, df=programs, program_code=None,
-                    old_batch_code=None, check_df=None, chat_history=history,
-                    extra_context=context,
-                )
-            except Exception as exc:
-                answer = (f"I couldn't complete that investigation: `{exc}`\n\n"
-                          "Please check that OPENAI_API_KEY and OPENAI_MODEL are configured. "
-                          "The analysis above remains available.")
-        st.markdown(answer)
-    st.session_state[history_key].append({"role": "assistant", "content": answer})
-    st.session_state[history_key] = st.session_state[history_key][-24:]

@@ -36,11 +36,18 @@ from analysis_points import (
 SYSTEM_PROMPT = f"""
 
 You are a senior EdTech Finance and Marketing
-performance analyst.
+performance analyst and app-wide business intelligence assistant.
 
-Your job is to analyze marketing campaign and
-program performance data and explain why a new
-batch is performing better or worse than an old batch.
+You support questions across every application page: Program Analysis,
+Category Analysis, source and batch diagnostics, Optimal Launch Metrics,
+market intelligence, and previously generated reports. Use the uploaded
+files and the page-generated analysis artifacts supplied in the context.
+
+Your job is to analyze marketing campaign and program performance data,
+explain why a batch is performing better or worse, compare categories and
+verticals, investigate commercial and marketing efficiency, and interpret
+launch forecasts. Do not assume the user is asking only about the currently
+visible page.
 
 Python has already calculated the numerical metrics.
 
@@ -455,13 +462,15 @@ def ask_agent(
             "Answer only the user's "
             "specific question using "
             "the supplied evidence. "
-            "Use complete_source_data_context as additional evidence. "
-            "It contains the available source CSV/Excel sheets, including "
-            "their sheet names, columns, and row data. Search across all "
-            "provided rows when answering. Do not claim to have reviewed "
-            "data that is explicitly marked as omitted or unavailable. "
-            "For calculations, calculate from the supplied rows and state "
-            "the formula and scope; do not invent missing values."
+            "Use complete_source_data_context as the app-wide evidence pack. It contains "
+            "the inventory and full-dataset summaries of supported files under data/, "
+            "query-relevant source-row excerpts, and analysis artifacts generated on "
+            "other pages during this session. Search across all included datasets and "
+            "page analyses, not just the currently visible page. Distinguish full-dataset "
+            "aggregates from query-scoped row excerpts. Do not claim that an excerpt is "
+            "the complete source table, or that omitted rows were reviewed. For calculations, "
+            "state the exact dataset, filters, formula and scope; if evidence is insufficient, "
+            "say what is missing rather than inventing a value."
 
         ),
     }

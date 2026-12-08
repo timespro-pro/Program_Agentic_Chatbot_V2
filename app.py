@@ -10,6 +10,7 @@ import streamlit as st
 from openai import OpenAI
 
 from agent import ask_agent
+from universal_chat import build_universal_chat_context
 from source_analysis import analyze_sources, format_source_analysis_markdown
 from batch_analysis import analyze_batch_history, format_batch_analysis_markdown
 from overall_program_analysis import build_overall_program_analysis, format_overall_program_fallback, build_section_performance_statuses
@@ -5942,282 +5943,6 @@ if selected_page == "Program Analysis":
         )
 
 
-    # =========================================================
-    # CHAT SECTION
-    # =========================================================
-
-    render_html(
-        """
-        <div class="chat-shell">
-
-            <div class="chat-heading">
-                Chat with Agent
-            </div>
-
-            <div class="chat-description">
-                Ask follow-up questions about programs, batches,
-                sources, CAC, CPL, funnel performance,
-                plan variance, or business drivers.
-            </div>
-
-        </div>
-        """
-    )
-
-
-    # =========================================================
-    # OPTIMAL LAUNCH METRICS (SEPARATE MODULE; EXISTING UI OTHERWISE UNCHANGED)
-    # =========================================================
-
-    from optimal_launch_metrics import render_optimal_launch_metrics
-
-    render_optimal_launch_metrics(
-        st=st,
-        raw_df=raw_df,
-        selected_code=program_code,
-    )
-
-
-
-
-    # =========================================================
-    # CHAT DATA SOURCES: GITHUB CACHED REPORT + EXCEL WORKBOOKS
-    # =========================================================
-
-    def _chat_dataframe_context(frame: pd.DataFrame, label: str, selected_code: str | None = None,
-                                max_rows: int | None = None) -> str:
-        """Serialize all available rows from a source sheet for grounded chat analysis.
-
-        When a program_code column exists, prioritize the selected program while retaining
-        the complete sheet in context if it is small enough. No silent row sampling occurs.
-        """
-        if frame is None or frame.empty:
-            return f"Source sheet: {label}\nNo rows available."
-        view = frame.copy()
-        scope_note = "Complete sheet"
-        if selected_code and "program_code" in view.columns:
-            match = view["program_code"].astype(str).str.strip().eq(str(selected_code).strip())
-            if match.any():
-                view = view.loc[match]
-                scope_note = f"Filtered to selected program_code={selected_code}"
-            else:
-                scope_note = (f"No rows matched selected program_code={selected_code}; "
-                              "showing complete sheet")
-        try:
-            table = view.to_csv(index=False)
-        except Exception:
-            table = view.astype(str).to_string(index=False)
-        return (
-            f"Source sheet: {label}\n"
-            f"Scope: {scope_note}\n"
-            f"Rows supplied: {len(view)} of {len(frame)} loaded rows\n"
-            f"Columns: {', '.join(map(str, frame.columns))}\n"
-            f"Complete row data (CSV format):\n{table}"
-        )
-
-
-    def _load_source_sheet_chat_context(data_dir: Path, selected_code: str | None = None) -> str:
-        """Load every CSV and every sheet in Excel workbooks under data/."""
-        blocks = []
-        if not data_dir.exists():
-            return "No data directory found; source sheets are unavailable."
-        supported = sorted(
-            list(data_dir.glob("*.csv")) + list(data_dir.glob("*.xlsx")) + list(data_dir.glob("*.xls"))
-        )
-        if not supported:
-            return "No CSV or Excel source sheets found in the app data/ directory."
-        for path in supported:
-            try:
-                if path.suffix.lower() == ".csv":
-                    frame = pd.read_csv(path, low_memory=False)
-                    blocks.append(_chat_dataframe_context(
-                        frame, f"CSV file {path.name}", selected_code=selected_code
-                    ))
-                else:
-                    workbook = pd.ExcelFile(path)
-                    for sheet_name in workbook.sheet_names:
-                        frame = pd.read_excel(path, sheet_name=sheet_name)
-                        blocks.append(_chat_dataframe_context(
-                            frame, f"Excel workbook {path.name} | sheet {sheet_name}",
-                            selected_code=selected_code
-                        ))
-            except Exception as exc:
-                blocks.append(f"Source file: {path.name}\nCould not read source: {exc}")
-        return "\n\n--- NEXT SOURCE SHEET ---\n\n".join(blocks)
-
-
-    def _load_excel_chat_context(data_dir: Path, selected_code: str | None = None) -> str:
-        """Backward-compatible alias for the complete source-sheet loader."""
-        return _load_source_sheet_chat_context(data_dir, selected_code)
-
-
-    def _get_chat_cached_report(selected_code: str | None) -> str:
-        """Fetch the current program's cached Overall Program Analysis report from GitHub."""
-        if not selected_code:
-            return "No program is selected; no program-specific cached report was requested."
-        try:
-            primary_data_path = APP_DIR / "data" / "Program Batch Data.csv"
-            advisor_data_path = APP_DIR / "data" / "Advisor Mix.csv"
-            key = make_cache_key(
-                program_code=selected_code,
-                primary_data_path=primary_data_path,
-                advisor_data_path=advisor_data_path,
-                prompt_version="overall-program-prompt-approved-v3-where-it-went-wrong",
-            )
-            cached = get_cached_report(key)
-            if cached and cached.get("report"):
-                return (
-                    f"GitHub cached Overall Program Analysis for program {selected_code}:\n"
-                    + str(cached["report"])[:24000]
-                )
-        except Exception:
-            pass
-        # When this session has already generated or retrieved a report, use it even if
-        # the GitHub lookup is temporarily unavailable.
-        session_report = st.session_state.get("analysis_text")
-        report_meta = st.session_state.get("analysis_report") or {}
-        if session_report and (
-            not report_meta.get("program_code") or str(report_meta.get("program_code")) == str(selected_code)
-        ):
-            return f"Current session Overall Program Analysis for {selected_code}:\n{str(session_report)[:24000]}"
-        return (
-            f"No cached Overall Program Analysis was found for {selected_code}. "
-            "Answer from the available spreadsheet/data context and do not pretend a report was retrieved."
-        )
-
-
-    def _build_chat_extra_context(selected_code: str | None, data_frame: pd.DataFrame) -> str:
-        parts = [
-            _get_chat_cached_report(selected_code),
-            _load_source_sheet_chat_context(APP_DIR / "data", selected_code=selected_code),
-        ]
-        # Explicitly disclose context size; do not silently pretend truncated data was complete.
-        combined = "\n\n--- SOURCE SEPARATOR ---\n\n".join(parts)
-        max_chars = 180000
-        if len(combined) > max_chars:
-            combined = combined[:max_chars]
-            combined += ("\n\n[CONTEXT LIMIT: Additional source-sheet content was omitted "
-                         "to fit the model request. The assistant must disclose this limitation "
-                         "and must not claim the omitted rows were analyzed.]" )
-        return combined
-
-
-    # =========================================================
-    # CHAT HISTORY
-    # =========================================================
-
-    # Keep only the latest five messages (user + assistant messages combined).
-    st.session_state.chat_history = st.session_state.chat_history[-5:]
-
-    for message in st.session_state.chat_history:
-
-        role = message.get(
-            "role",
-            "assistant",
-        )
-
-        content = message.get(
-            "content",
-            "",
-        )
-
-
-        with st.chat_message(role):
-
-            st.markdown(
-                content
-            )
-
-
-    # =========================================================
-    # CHAT INPUT
-    # =========================================================
-
-    question = st.chat_input(
-        " ",
-        key="agent_chat_input",
-    )
-
-
-    # =========================================================
-    # CHAT PROCESSING
-    # =========================================================
-
-    if question:
-
-        st.session_state.chat_history.append(
-            {
-                "role": "user",
-                "content": question,
-            }
-        )
-
-
-        with st.chat_message("user"):
-
-            st.markdown(
-                question
-            )
-
-
-        with st.chat_message("assistant"):
-
-            with st.spinner(
-                "Analyzing..."
-            ):
-
-                try:
-
-                    answer = ask_agent(
-                        question=question,
-                        df=df,
-                        program_code=program_code,
-                        check_df=check_df,
-                        chat_history=(
-                            st.session_state.chat_history[:-1][-5:]
-                        ),
-                        extra_context=_build_chat_extra_context(
-                            selected_code=program_code,
-                            data_frame=raw_df,
-                        ),
-                    )
-
-                except TypeError:
-
-                    try:
-
-                        answer = ask_agent(
-                            question=question,
-                            df=df,
-                            program_code=program_code,
-                        )
-
-                    except Exception as exc:
-
-                        answer = (
-                            f"Analysis failed: `{exc}`"
-                        )
-
-                except Exception as exc:
-
-                    answer = (
-                        f"Analysis failed: `{exc}`"
-                    )
-
-
-            st.markdown(
-                answer
-            )
-
-
-        st.session_state.chat_history.append(
-            {
-                "role": "assistant",
-                "content": answer,
-            }
-        )
-        # Persist at most five messages in Streamlit session memory.
-        st.session_state.chat_history = st.session_state.chat_history[-5:]
 
 else:
     from category_analysis import render_category_analysis
@@ -6239,3 +5964,80 @@ else:
         render_category_analysis(st, category_raw_df)
     except Exception as exc:
         st.error(f"Unable to load or render Category Analysis: {exc}")
+
+
+# =========================================================
+# APP-WIDE CHAT — AVAILABLE ON EVERY ANALYSIS PAGE
+# =========================================================
+
+render_html(
+    """
+    <div class="chat-shell">
+        <div class="chat-heading">Chat with Agent</div>
+        <div class="chat-description">
+            Ask questions across all uploaded data, Program Analysis, Category Analysis,
+            source and batch diagnostics, launch forecasts, market intelligence and
+            previously generated reports. The assistant retrieves relevant evidence
+            from every supported file in the data folder.
+        </div>
+    </div>
+    """
+)
+
+# Persist one conversation across page switches and include previously generated
+# analysis artifacts from all pages in every request.
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
+
+for _message in st.session_state.chat_history[-24:]:
+    with st.chat_message(_message.get("role", "assistant")):
+        st.markdown(_message.get("content", ""))
+
+_app_wide_question = st.chat_input(
+    "Ask anything about programs, categories, fees, spend, sources, batches or forecasts...",
+    key="app_wide_agent_chat_input",
+)
+
+if _app_wide_question:
+    st.session_state.chat_history.append({"role": "user", "content": _app_wide_question})
+    with st.chat_message("user"):
+        st.markdown(_app_wide_question)
+
+    _primary_data_path = APP_DIR / "data" / "Program Batch Data.csv"
+    if not _primary_data_path.exists():
+        _primary_data_path = APP_DIR / "data" / "Category Analysis Data.csv"
+
+    try:
+        _chat_df = pd.read_csv(_primary_data_path, low_memory=False) if _primary_data_path.exists() else pd.DataFrame()
+    except Exception:
+        _chat_df = pd.DataFrame()
+
+    _selected_code_for_chat = st.session_state.get("selected_program")
+    _extra_context = build_universal_chat_context(
+        data_dir=APP_DIR / "data",
+        question=_app_wide_question,
+        session_state=st.session_state,
+        selected_program_code=_selected_code_for_chat,
+    )
+
+    with st.chat_message("assistant"):
+        with st.spinner("Searching uploaded datasets and generated analyses..."):
+            try:
+                _answer = ask_agent(
+                    question=_app_wide_question,
+                    df=_chat_df,
+                    program_code=None,
+                    old_batch_code=None,
+                    check_df=None,
+                    chat_history=st.session_state.chat_history[:-1][-12:],
+                    extra_context=_extra_context,
+                )
+            except Exception as _exc:
+                _answer = (
+                    f"I couldn't complete that investigation: `{_exc}`\n\n"
+                    "Please verify the OpenAI API configuration. The page analyses and source files remain available."
+                )
+        st.markdown(_answer)
+
+    st.session_state.chat_history.append({"role": "assistant", "content": _answer})
+    st.session_state.chat_history = st.session_state.chat_history[-24:]
