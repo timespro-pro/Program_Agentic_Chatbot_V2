@@ -15,6 +15,7 @@ from source_analysis import analyze_sources, format_source_analysis_markdown
 from batch_analysis import analyze_batch_history, format_batch_analysis_markdown
 from overall_program_analysis import build_overall_program_analysis, format_overall_program_fallback, build_section_performance_statuses
 from analysis_cache import make_cache_key, get_cached_report, get_cache_diagnostic, put_cached_report, get_process_lock, cache_is_configured
+from optimal_launch_metrics import render_optimal_launch_metrics
 
 from analysis_engine import (
     apply_source_filter,
@@ -5942,6 +5943,21 @@ if selected_page == "Program Analysis":
             st.session_state.analysis_text
         )
 
+    # =========================================================
+    # OPTIMAL LAUNCH METRICS
+    # =========================================================
+    # Keep this module on the Program Analysis page. Its selector is
+    # intentionally independent of the main Program Analysis batch selector.
+    st.markdown("---")
+    render_optimal_launch_metrics(
+        st=st,
+        raw_df=raw_df,
+        selected_code=(
+            selected_new
+            if selected_new and selected_new != "Select a program"
+            else ""
+        ),
+    )
 
 
 else:
