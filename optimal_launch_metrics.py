@@ -899,7 +899,12 @@ def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) 
         # These are discovery filters only: they narrow the independent program-code
         # list. They do not change the overall-business training set or peer benchmarks.
         vertical_values = sorted(
-            {str(v).strip() for v in overall_programs["tech_management"].dropna().tolist() if str(v).strip()},
+            {
+                str(v).strip()
+                for v in overall_programs["tech_management"].dropna().tolist()
+                if str(v).strip()
+                and str(v).strip().casefold() not in {"category", "tech_management", "vertical"}
+            },
             key=str.casefold,
         )
         vertical_options = ["All verticals"] + vertical_values
