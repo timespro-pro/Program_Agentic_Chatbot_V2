@@ -16,10 +16,10 @@ from batch_analysis import analyze_batch_history, format_batch_analysis_markdown
 from overall_program_analysis import build_overall_program_analysis, format_overall_program_fallback, build_section_performance_statuses
 from analysis_cache import make_cache_key, get_cached_report, get_cache_diagnostic, put_cached_report, get_process_lock, cache_is_configured
 from optimal_launch_metrics import render_optimal_launch_metrics
-from source_filter import apply_source_filter, SOURCE_FILTER_OPTIONS
+from source_filter import apply_source_filter as apply_paid_non_paid_filter, SOURCE_FILTER_OPTIONS
 
 from analysis_engine import (
-    apply_source_filter,
+    apply_source_filter as apply_complete_rows_filter,
     get_visual_report_data,
     _current_batch_codes,
 )
@@ -4772,19 +4772,12 @@ render_html(
 # =========================================================
 # GLOBAL PAID / NON-PAID SOURCE FILTER
 # =========================================================
-_source_filter_col, _source_filter_note_col = st.columns([1.2, 4.8], vertical_alignment="center")
-with _source_filter_col:
-    selected_source_filter = st.radio(
-        "Source Type",
-        SOURCE_FILTER_OPTIONS,
-        horizontal=True,
-        key="global_source_type_filter",
-    )
-with _source_filter_note_col:
-    st.caption(
-        "Paid = Google, Facebook, LinkedIn and Affiliate(s). "
-        "Non Paid = all remaining source values. This filter applies across all analysis pages."
-    )
+selected_source_filter = st.radio(
+    "Source Type",
+    SOURCE_FILTER_OPTIONS,
+    horizontal=True,
+    key="global_source_type_filter",
+)
 
 # Do not keep displaying a report generated under a previous source scope.
 _previous_source_filter = st.session_state.get("_last_global_source_filter")
@@ -4799,7 +4792,7 @@ if _previous_source_filter is not None and _previous_source_filter != selected_s
 st.session_state["_last_global_source_filter"] = selected_source_filter
 
 # Apply the app-wide source scope before any page calculations or displays.
-raw_df = apply_source_filter(raw_df, selected_source_filter)
+raw_df = apply_paid_non_paid_filter(raw_df, selected_source_filter)
 # Backward-compatible alias used by existing Program Analysis helpers.
 check_df = raw_df
 
@@ -4851,7 +4844,7 @@ if selected_page == "Program Analysis":
     # SOURCE FILTER
     # =========================================================
 
-    filtered_result = apply_source_filter(
+    filtered_result = apply_complete_rows_filter(
         raw_df,
         complete_rows_only=True,
     )
@@ -6005,7 +5998,7 @@ else:
 
     try:
         category_raw_df = load_category_data(str(category_data_path))
-        category_raw_df = apply_source_filter(category_raw_df, selected_source_filter)
+        category_raw_df = apply_paid_non_paid_filter(category_raw_df, selected_source_filter)
         render_category_analysis(st, category_raw_df)
     except Exception as exc:
         st.error(f"Unable to load or render Category Analysis: {exc}")
@@ -6054,7 +6047,7 @@ if _app_wide_question:
 
     try:
         _chat_df = pd.read_csv(_primary_data_path, low_memory=False) if _primary_data_path.exists() else pd.DataFrame()
-        _chat_df = apply_source_filter(_chat_df, selected_source_filter)
+        _chat_df = apply_paid_non_paid_filter(_chat_df, selected_source_filter)
     except Exception:
         _chat_df = pd.DataFrame()
 
