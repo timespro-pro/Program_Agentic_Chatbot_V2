@@ -4773,7 +4773,7 @@ render_html(
 # GLOBAL PAID / NON-PAID SOURCE FILTER
 # =========================================================
 selected_source_filter = st.radio(
-    "Source Type",
+    "Paid / Non-Paid",
     SOURCE_FILTER_OPTIONS,
     horizontal=True,
     key="global_source_type_filter",
