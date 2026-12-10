@@ -15,6 +15,7 @@ import json
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from source_filter import apply_source_filter
 from typing import Any
 
 import numpy as np
@@ -883,11 +884,12 @@ def _fmt_value(metric: str, value: Any) -> str:
     return f"{float(value):,.0f}"
 
 
-def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str) -> None:
+def render_optimal_launch_metrics(st, raw_df: pd.DataFrame, selected_code: str, source_filter: str = "All") -> None:
     """Render the overall-business, peer-aware three-year launch planning UI."""
     with st.container(border=True):
         st.markdown("### Optimal Launch Metrics")
         overall_df = load_overall_business_data()
+        overall_df = apply_source_filter(overall_df, source_filter)
         if overall_df.empty:
             st.error("The overall Category Analysis dataset is missing. Expected: data/Category Analysis Data.csv")
             return

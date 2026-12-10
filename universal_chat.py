@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 import numpy as np
 import pandas as pd
+from source_filter import apply_source_filter
 
 SUPPORTED_TABLES = {'.csv', '.xlsx', '.xls'}
 METRIC_HINTS = {'leads','warm_leads','applications','enrollments','spends','gsv_cr','paid_leads','paid_enrollments','paid_spends','paid_gsv_cr','planned_budget','planned_lead','planned_application','planned_enrollment','program_fee','total_program_fees_f','program_fees_f','sales_ageing'}
@@ -79,12 +80,18 @@ def _serialize_artifact(value: Any, label: str, limit=18000):
     except Exception as exc: payload=f'{label}: artifact could not be serialized ({exc})'
     return payload[:limit]
 
-def build_universal_chat_context(data_dir: Path, question: str, session_state: Any, selected_program_code=None, max_chars=145000) -> str:
+def build_universal_chat_context(data_dir: Path, question: str, session_state: Any, selected_program_code=None, source_filter="All", max_chars=145000) -> str:
     tables, notes = _read_data_folder(Path(data_dir))
+    # Apply the same global source scope to every source-bearing table in chat context.
+    filtered_tables = []
+    for table_name, frame in tables:
+        filtered_tables.append((table_name, apply_source_filter(frame, source_filter)))
+    tables = filtered_tables
     overview = [
         "APP-WIDE BUSINESS INTELLIGENCE CONTEXT",
         "Use all supported CSV/Excel tables and JSON/reference files under data/. Dataset summaries cover full loaded files; row excerpts are query-scoped and must not be described as complete tables.",
         f"Current selected Program Analysis code: {selected_program_code or 'None'}. This is context only; do not filter by it unless the question asks for that program.",
+        f"GLOBAL SOURCE FILTER: {source_filter}. Paid = google/facebook/linkedin/affiliate(s); Non Paid = all other source_created values. All source-bearing tables above are filtered to this scope.",
         f"Loaded tabular sources: {len(tables)}",
     ]
     summaries, row_evidence = [], []
