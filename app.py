@@ -4782,8 +4782,15 @@ selected_source_filter = st.radio(
 # Do not keep displaying a report generated under a previous source scope.
 _previous_source_filter = st.session_state.get("_last_global_source_filter")
 if _previous_source_filter is not None and _previous_source_filter != selected_source_filter:
+    # Reset persistent report fields to safe defaults instead of deleting
+    # keys that are read later in this same Streamlit run.
+    st.session_state["analysis_text"] = None
+    st.session_state["analysis_report"] = None
+    st.session_state["source_analysis_result"] = None
+
+    # Page-specific context keys are optional and are always accessed with
+    # .get() by their renderers.
     for _stale_key in (
-        "analysis_text", "analysis_report", "source_analysis_result",
         "category_analysis_context", "category_analysis_result",
         "optimal_launch_analysis_result", "optimal_launch_forecast_context",
         "analysis_result", "analysis_points", "performance_report",
