@@ -4654,6 +4654,11 @@ except Exception as exc:
     st.stop()
 
 
+# Backward-compatible alias used by the existing Program Check helpers.
+# The retired check dataset is represented by the unified primary dataset.
+check_df = raw_df
+
+
 @st.cache_data
 def load_advisor_mix():
     advisor_path = APP_DIR / "data" / "Advisor Mix.csv"
