@@ -16,9 +16,10 @@ from batch_analysis import analyze_batch_history, format_batch_analysis_markdown
 from overall_program_analysis import build_overall_program_analysis, format_overall_program_fallback, build_section_performance_statuses
 from analysis_cache import make_cache_key, get_cached_report, get_cache_diagnostic, put_cached_report, get_process_lock, cache_is_configured
 from optimal_launch_metrics import render_optimal_launch_metrics
+from source_filter import apply_source_filter as apply_paid_non_paid_filter, SOURCE_FILTER_OPTIONS
 
 from analysis_engine import (
-    apply_source_filter,
+    apply_source_filter as apply_complete_rows_filter,
     get_visual_report_data,
     _current_batch_codes,
 )
@@ -4649,13 +4650,6 @@ except Exception as exc:
     st.stop()
 
 
-# The old Program Check Tool CSV has been retired. Keep this alias for
-# backward-compatible calls in the existing UI helpers; it points to the
-# same unified dataset, not a second data source.
-
-check_df = raw_df
-
-
 @st.cache_data
 def load_advisor_mix():
     advisor_path = APP_DIR / "data" / "Advisor Mix.csv"
@@ -4775,6 +4769,39 @@ render_html(
     """
 )
 
+# =========================================================
+# GLOBAL PAID / NON-PAID SOURCE FILTER
+# =========================================================
+selected_source_filter = st.radio(
+    "Paid / Non-Paid",
+    SOURCE_FILTER_OPTIONS,
+    horizontal=True,
+    key="global_source_type_filter",
+)
+
+# Do not keep displaying a report generated under a previous source scope.
+_previous_source_filter = st.session_state.get("_last_global_source_filter")
+if _previous_source_filter is not None and _previous_source_filter != selected_source_filter:
+    # Reset persistent report fields to safe defaults instead of deleting
+    # keys that are read later in this same Streamlit run.
+    st.session_state["analysis_text"] = None
+    st.session_state["analysis_report"] = None
+    st.session_state["source_analysis_result"] = None
+
+    # Page-specific context keys are optional and are always accessed with
+    # .get() by their renderers.
+    for _stale_key in (
+        "category_analysis_context", "category_analysis_result",
+        "optimal_launch_analysis_result", "optimal_launch_forecast_context",
+        "analysis_result", "analysis_points", "performance_report",
+    ):
+        st.session_state.pop(_stale_key, None)
+st.session_state["_last_global_source_filter"] = selected_source_filter
+
+# Apply the app-wide source scope before any page calculations or displays.
+raw_df = apply_paid_non_paid_filter(raw_df, selected_source_filter)
+# Backward-compatible alias used by existing Program Analysis helpers.
+check_df = raw_df
 
 # =========================================================
 # PAGE NAVIGATION
@@ -4824,7 +4851,7 @@ if selected_page == "Program Analysis":
     # SOURCE FILTER
     # =========================================================
 
-    filtered_result = apply_source_filter(
+    filtered_result = apply_complete_rows_filter(
         raw_df,
         complete_rows_only=True,
     )
@@ -5957,6 +5984,7 @@ if selected_page == "Program Analysis":
             if selected_new and selected_new != "Select a program"
             else ""
         ),
+        source_filter=selected_source_filter,
     )
 
 
@@ -5977,6 +6005,7 @@ else:
 
     try:
         category_raw_df = load_category_data(str(category_data_path))
+        category_raw_df = apply_paid_non_paid_filter(category_raw_df, selected_source_filter)
         render_category_analysis(st, category_raw_df)
     except Exception as exc:
         st.error(f"Unable to load or render Category Analysis: {exc}")
@@ -6025,6 +6054,7 @@ if _app_wide_question:
 
     try:
         _chat_df = pd.read_csv(_primary_data_path, low_memory=False) if _primary_data_path.exists() else pd.DataFrame()
+        _chat_df = apply_paid_non_paid_filter(_chat_df, selected_source_filter)
     except Exception:
         _chat_df = pd.DataFrame()
 
@@ -6034,6 +6064,7 @@ if _app_wide_question:
         question=_app_wide_question,
         session_state=st.session_state,
         selected_program_code=_selected_code_for_chat,
+        source_filter=selected_source_filter,
     )
 
     with st.chat_message("assistant"):
