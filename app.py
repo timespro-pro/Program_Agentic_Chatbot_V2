@@ -5137,10 +5137,12 @@ if selected_page == "Program Analysis":
         else:
             previous_selected = [item for item in previous_selected if item in old_options]
 
+        # Set the widget state before creating it. Do not also pass `default=`
+        # when a keyed widget is controlled through Session State.
+        st.session_state["old_batch_selector"] = previous_selected[:3]
         selected_old = st.multiselect(
             "Old Batch",
             options=old_options,
-            default=previous_selected[:3],
             placeholder="Select up to 3 old batches",
             label_visibility="collapsed",
             key="old_batch_selector",
