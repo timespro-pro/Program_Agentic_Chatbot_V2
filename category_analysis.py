@@ -13,6 +13,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from source_filter import apply_source_filter, SOURCE_FILTER_OPTIONS
+
 
 # Source-level additive measures: aggregate across source_created to one program.
 ADDITIVE = [
@@ -1084,9 +1086,9 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
         (label, col) for label, col in yoy_metric_options
         if col in batch_table.columns or col in {"CPL", "CAC", "GSV_per_enrollment"}
     ]
-    yoy_metric_col1, yoy_metric_col2 = st.columns([3, 1])
+    yoy_metric_col1, yoy_metric_col2, yoy_metric_col3 = st.columns([2.2, 1, 1])
     with yoy_metric_col1:
-        st.write("Select a metric to compare across financial years.")
+        st.write("Select a metric and source segment to compare across financial years.")
     with yoy_metric_col2:
         yoy_metric_label = st.selectbox(
             "Comparison metric",
@@ -1098,11 +1100,28 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
             key="cat_program_yoy_metric",
             label_visibility="collapsed",
         )
+    with yoy_metric_col3:
+        yoy_source_filter = st.selectbox(
+            "Source segment",
+            SOURCE_FILTER_OPTIONS,
+            index=0,
+            key="cat_program_yoy_source_filter",
+            label_visibility="collapsed",
+        )
     yoy_metric = dict(yoy_available)[yoy_metric_label]
+
+    # Apply the source selector only to this year-over-year comparison.
+    # Other Category Analysis sections continue using the complete dataset.
+    yoy_raw = apply_source_filter(raw_df, yoy_source_filter)
+    selected_batch_codes = set(scope.program_code.astype(str))
+    if "program_code" in yoy_raw.columns:
+        yoy_raw = yoy_raw[yoy_raw.program_code.astype(str).isin(selected_batch_codes)].copy()
+    if "financial_year" in yoy_raw.columns:
+        yoy_raw = yoy_raw[yoy_raw.financial_year.astype(str).isin([str(x) for x in selected_fys])].copy()
 
     # Derive a stable program identity from program_name, not program_code.
     # Names such as "..._01", "..._02", etc. are the same program with different batches.
-    program_yoy_source = scope.copy()
+    program_yoy_source = yoy_raw.copy()
     if "program_name" in program_yoy_source:
         program_yoy_source["_program_identity"] = (
             program_yoy_source["program_name"]

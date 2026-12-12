@@ -16,9 +16,14 @@ from batch_analysis import analyze_batch_history, format_batch_analysis_markdown
 from overall_program_analysis import build_overall_program_analysis, format_overall_program_fallback, build_section_performance_statuses
 from analysis_cache import make_cache_key, get_cached_report, get_cache_diagnostic, put_cached_report, get_process_lock, cache_is_configured
 from optimal_launch_metrics import render_optimal_launch_metrics
+from source_filter import (
+    apply_source_filter as apply_paid_non_paid_filter,
+    normalize_source_columns,
+    SOURCE_FILTER_OPTIONS,
+)
 
 from analysis_engine import (
-    apply_source_filter,
+    apply_source_filter as apply_complete_rows_filter,
     get_visual_report_data,
     _current_batch_codes,
 )
@@ -4633,7 +4638,7 @@ def load_primary_data():
             f"Unified data source not found: {data_path}. "
             "Place Batch_wise_program_data.csv inside the data/ folder."
         )
-    return pd.read_csv(data_path, low_memory=False)
+    return normalize_source_columns(pd.read_csv(data_path, low_memory=False))
 
 
 try:
@@ -4647,13 +4652,6 @@ except Exception as exc:
     )
 
     st.stop()
-
-
-# The old Program Check Tool CSV has been retired. Keep this alias for
-# backward-compatible calls in the existing UI helpers; it points to the
-# same unified dataset, not a second data source.
-
-check_df = raw_df
 
 
 @st.cache_data
@@ -4775,6 +4773,9 @@ render_html(
     """
 )
 
+# Source classification is available to individual analysis modules, but no
+# app-wide source filter is applied. Each section owns its own scoped selector.
+selected_source_filter = "All"
 
 # =========================================================
 # PAGE NAVIGATION
@@ -4824,7 +4825,7 @@ if selected_page == "Program Analysis":
     # SOURCE FILTER
     # =========================================================
 
-    filtered_result = apply_source_filter(
+    filtered_result = apply_complete_rows_filter(
         raw_df,
         complete_rows_only=True,
     )
@@ -5110,10 +5111,12 @@ if selected_page == "Program Analysis":
         else:
             previous_selected = [item for item in previous_selected if item in old_options]
 
+        # Set the widget state before creating it. Do not also pass `default=`
+        # when a keyed widget is controlled through Session State.
+        st.session_state["old_batch_selector"] = previous_selected[:3]
         selected_old = st.multiselect(
             "Old Batch",
             options=old_options,
-            default=previous_selected[:3],
             placeholder="Select up to 3 old batches",
             label_visibility="collapsed",
             key="old_batch_selector",
@@ -5957,6 +5960,7 @@ if selected_page == "Program Analysis":
             if selected_new and selected_new != "Select a program"
             else ""
         ),
+        source_filter=selected_source_filter,
     )
 
 
@@ -5973,7 +5977,7 @@ else:
 
     @st.cache_data
     def load_category_data(path: str):
-        return pd.read_csv(path, low_memory=False)
+        return normalize_source_columns(pd.read_csv(path, low_memory=False))
 
     try:
         category_raw_df = load_category_data(str(category_data_path))
@@ -6025,6 +6029,8 @@ if _app_wide_question:
 
     try:
         _chat_df = pd.read_csv(_primary_data_path, low_memory=False) if _primary_data_path.exists() else pd.DataFrame()
+        _chat_df = normalize_source_columns(_chat_df)
+        _chat_df = apply_paid_non_paid_filter(_chat_df, selected_source_filter)
     except Exception:
         _chat_df = pd.DataFrame()
 
@@ -6034,6 +6040,7 @@ if _app_wide_question:
         question=_app_wide_question,
         session_state=st.session_state,
         selected_program_code=_selected_code_for_chat,
+        source_filter=selected_source_filter,
     )
 
     with st.chat_message("assistant"):

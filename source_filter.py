@@ -20,13 +20,21 @@ def get_source_column(df: pd.DataFrame) -> str | None:
 
 
 def normalize_source_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """Keep the canonical ``source`` name and the legacy app alias in sync."""
+    """Standardize source aliases and add one reusable Paid/Non-Paid label.
+
+    ``source_type`` is derived from the source value and is safe to use across
+    all analysis modules. Existing source labels are preserved unchanged.
+    """
     result = df.copy()
     if "source" not in result.columns and "source_created" in result.columns:
         result["source"] = result["source_created"]
     elif "source_created" not in result.columns and "source" in result.columns:
         # Existing analysis modules still group on source_created.
         result["source_created"] = result["source"]
+
+    source_column = get_source_column(result)
+    if source_column is not None:
+        result["source_type"] = result[source_column].map(classify_source)
     return result
 
 
@@ -46,11 +54,9 @@ def apply_source_filter(df: pd.DataFrame, selection: str = "All") -> pd.DataFram
     if choice == "all":
         return result
 
-    source_column = get_source_column(result)
-    if source_column is None:
+    if "source_type" not in result.columns:
         # Datasets without a source dimension (e.g. reference tables) are unchanged.
         return result
 
     desired = "Paid" if choice == "paid" else "Non-Paid"
-    source_class = result[source_column].map(classify_source)
-    return result.loc[source_class.eq(desired)].copy()
+    return result.loc[result["source_type"].eq(desired)].copy()
