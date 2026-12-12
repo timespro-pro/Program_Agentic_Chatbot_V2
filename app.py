@@ -5965,7 +5965,6 @@ if selected_page == "Program Analysis":
             if selected_new and selected_new != "Select a program"
             else ""
         ),
-        source_filter=selected_source_filter,
     )
 
 
