@@ -10,6 +10,8 @@ from typing import Any
 import math
 import pandas as pd
 
+from source_filter import apply_source_filter
+
 
 def _num(value):
     try:
@@ -194,7 +196,8 @@ def _advisor_table(advisor_df: pd.DataFrame | None, batch: str):
 
 def build_overall_program_analysis(raw_df: pd.DataFrame, program_code: str,
                                    advisor_df: pd.DataFrame | None = None,
-                                   selected_old_batches: list[str] | None = None) -> dict[str, Any]:
+                                   selected_old_batches: list[str] | None = None,
+                                   plan_vs_actual_source_filter: str = "All") -> dict[str, Any]:
     if raw_df is None or raw_df.empty or "program_code" not in raw_df:
         return {"error": "Program Batch Data is empty or missing program_code."}
     df = raw_df.copy()
@@ -235,6 +238,11 @@ def build_overall_program_analysis(raw_df: pd.DataFrame, program_code: str,
         })
 
     current = batch_reports[0]
+    # Keep the main analysis and historical comparisons on the full source mix.
+    # Only the dedicated Plan vs Actual section receives the selected source scope.
+    scoped_current_rows = apply_source_filter(current_rows, plan_vs_actual_source_filter)
+    current["plan_vs_actual_metrics"] = _program_metrics(scoped_current_rows)
+    current["plan_vs_actual_source_filter"] = str(plan_vs_actual_source_filter or "All")
     previous = batch_reports[1:] 
     comparisons = []
     for old in previous:
@@ -259,6 +267,7 @@ def build_overall_program_analysis(raw_df: pd.DataFrame, program_code: str,
         "comparisons_to_previous_batches": comparisons,
         "selected_old_batches": [x["program_code"] for x in chain if x["status"] == "Available"],
         "selection_mode": "user_selected" if selected_old_batches is not None else "automatic_lineage",
+        "plan_vs_actual_source_filter": str(plan_vs_actual_source_filter or "All"),
         "decision_rule": "Evaluate plan attainment and compare the current batch with every selected historical batch provided in the evidence. If historical batches are unavailable, state that limitation.",
         "metric_definitions": {
             "L2W": "warm leads / leads", "L2A": "applications / leads", "L2E": "enrollments / leads",
@@ -274,6 +283,8 @@ def format_overall_program_fallback(result: dict[str, Any]) -> str:
         return result["error"]
     current = result["batches"][0]
     m = current["metrics"]
+    plan_m = current.get("plan_vs_actual_metrics", m)
+    plan_scope = current.get("plan_vs_actual_source_filter", "All")
     def fmt(x, pct=False):
         if x is None: return "N/A"
         return f"{x*100:.1f}%" if pct else f"{x:,.2f}"
@@ -281,7 +292,7 @@ def format_overall_program_fallback(result: dict[str, Any]) -> str:
         f"# Overall Program Analysis — {result['program_code']}",
         "## Executive diagnosis",
         "Overall assessment should be based on plan attainment and the two available historical comparisons. The concise reason summary and supporting detail follow below.",
-        "## Planned versus actual",
+        f"## Planned versus actual — {plan_scope} sources",
         "| Metric | Plan | Actual |",
         "|---|---:|---:|",
     ]
@@ -292,7 +303,7 @@ def format_overall_program_fallback(result: dict[str, Any]) -> str:
         ("Budget / observed spend", "planned_budget", "spend_observed"),
         ("GSV (₹)", "planned_gsv", "actual_gsv"),
     ]:
-        lines.append(f"| {label} | {fmt(m.get(plan_key))} | {fmt(m.get(actual_key))} |")
+        lines.append(f"| {label} | {fmt(plan_m.get(plan_key))} | {fmt(plan_m.get(actual_key))} |")
     lines += ["## Funnel and efficiency metrics", "| Metric | Actual |", "|---|---:|"]
     for label, key in [("Warm leads", "warm_leads"), ("L2W", "L2W"), ("L2A", "L2A"), ("L2E", "L2E"), ("W2A", "W2A"), ("A2E", "A2E"), ("CPL", "CPL"), ("CAC", "CAC"), ("Program fee", "program_fee")]:
         lines.append(f"| {label} | {fmt(m.get(key), key in {"L2W","L2A","L2E","W2A","A2E"})} |")

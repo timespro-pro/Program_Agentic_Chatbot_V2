@@ -16,9 +16,14 @@ from batch_analysis import analyze_batch_history, format_batch_analysis_markdown
 from overall_program_analysis import build_overall_program_analysis, format_overall_program_fallback, build_section_performance_statuses
 from analysis_cache import make_cache_key, get_cached_report, get_cache_diagnostic, put_cached_report, get_process_lock, cache_is_configured
 from optimal_launch_metrics import render_optimal_launch_metrics
+from source_filter import (
+    apply_source_filter as apply_paid_non_paid_filter,
+    normalize_source_columns,
+    SOURCE_FILTER_OPTIONS,
+)
 
 from analysis_engine import (
-    apply_source_filter,
+    apply_source_filter as apply_complete_rows_filter,
     get_visual_report_data,
     _current_batch_codes,
 )
@@ -4633,7 +4638,7 @@ def load_primary_data():
             f"Unified data source not found: {data_path}. "
             "Place Batch_wise_program_data.csv inside the data/ folder."
         )
-    return pd.read_csv(data_path, low_memory=False)
+    return normalize_source_columns(pd.read_csv(data_path, low_memory=False))
 
 
 try:
@@ -4649,10 +4654,8 @@ except Exception as exc:
     st.stop()
 
 
-# The old Program Check Tool CSV has been retired. Keep this alias for
-# backward-compatible calls in the existing UI helpers; it points to the
-# same unified dataset, not a second data source.
-
+# Backward-compatible alias used by the existing Program Check helpers.
+# The retired check dataset is represented by the unified primary dataset.
 check_df = raw_df
 
 
@@ -4775,6 +4778,9 @@ render_html(
     """
 )
 
+# Source classification is available to individual analysis modules, but no
+# app-wide source filter is applied. Each section owns its own scoped selector.
+selected_source_filter = "All"
 
 # =========================================================
 # PAGE NAVIGATION
@@ -4824,7 +4830,7 @@ if selected_page == "Program Analysis":
     # SOURCE FILTER
     # =========================================================
 
-    filtered_result = apply_source_filter(
+    filtered_result = apply_complete_rows_filter(
         raw_df,
         complete_rows_only=True,
     )
@@ -5102,7 +5108,10 @@ if selected_page == "Program Analysis":
         if not old_options:
             old_options = []
 
-        previous_selected = st.session_state.selected_old_batch
+        # Use the widget's own session-state value as the source of truth.
+        # The previous implementation copied a second state value back into
+        # the widget on every rerun, which could erase a newly selected batch.
+        previous_selected = st.session_state.get("old_batch_selector", [])
         if isinstance(previous_selected, str):
             previous_selected = [previous_selected] if previous_selected in old_options else []
         elif not isinstance(previous_selected, (list, tuple, set)):
@@ -5110,10 +5119,11 @@ if selected_page == "Program Analysis":
         else:
             previous_selected = [item for item in previous_selected if item in old_options]
 
+        # Sanitize stale selections before instantiating the widget.
+        st.session_state["old_batch_selector"] = previous_selected[:3]
         selected_old = st.multiselect(
             "Old Batch",
             options=old_options,
-            default=previous_selected[:3],
             placeholder="Select up to 3 old batches",
             label_visibility="collapsed",
             key="old_batch_selector",
@@ -5167,6 +5177,20 @@ if selected_page == "Program Analysis":
     # Overall program analysis.
     analysis_type = "Overall program analysis"
 
+
+    # =========================================================
+    # PLAN VS ACTUAL SOURCE SCOPE
+    # =========================================================
+    plan_vs_actual_source_filter = st.selectbox(
+        "Plan vs Actual source filter",
+        options=SOURCE_FILTER_OPTIONS,
+        index=0,
+        key="plan_vs_actual_source_filter",
+        help=(
+            "Scopes only the Plan vs Actual section. All other sections continue "
+            "to use the complete source mix."
+        ),
+    )
 
     # =========================================================
     # ACTION BUTTONS
@@ -5240,8 +5264,9 @@ if selected_page == "Program Analysis":
                 program_code=program_code,
                 primary_data_path=primary_data_path,
                 advisor_data_path=advisor_data_path,
-                prompt_version="overall-program-prompt-v6-source-impact-prioritization-performance-status-labels",
+                prompt_version="overall-program-prompt-v7-plan-vs-actual-source-scope-and-old-batch-widget-fix",
                 selected_old_batches=selected_old_for_analysis,
+                plan_vs_actual_source_filter=plan_vs_actual_source_filter,
             )
 
             with st.container():
@@ -5269,6 +5294,7 @@ if selected_page == "Program Analysis":
                                 program_code=program_code,
                                 advisor_df=advisor_df,
                                 selected_old_batches=selected_old_for_analysis,
+                                plan_vs_actual_source_filter=plan_vs_actual_source_filter,
                             )
                             if overall_result.get("error"):
                                 st.error(overall_result["error"])
@@ -5286,7 +5312,7 @@ if selected_page == "Program Analysis":
     REQUIRED OUTPUT — preserve this approved section order and naming exactly; do not invent extra top-level sections:
     1. “Executive Diagnosis + Summary of Reason”: start with one concise paragraph (maximum 2 sentences) stating whether the program is doing well, poorly, or mixed against plan and history. Follow with 4–6 short, evidence-backed bullets explaining the largest drivers.
     Immediately after section 1, add a new section titled “Where it went wrong”. Keep this section focused on why the program is underperforming or mixed, using 4–5 numbered, concise evidence-backed points. Explicitly compare plan vs actual and the selected current batch vs the previous and previous-to-previous batches where available. Quantify the gaps with actual values and percentages/percentage points. Do not assume a metric is bad merely because it changed: interpret conversion rates as higher-is-better and CPL/CAC as lower-is-better. Distinguish observed facts from hypotheses, and say when evidence is insufficient. Include two transparent ratings when the required data exists: (a) “Plan attainment rating” based on the average attainment of available planned leads, applications, enrollments, and GSV metrics (cap each attainment at 100% for scoring; exclude unavailable plan metrics), with 90–100 = Good, 75–89 = Watch, below 75 = Poor; show the underlying attainment percentage and metrics included; and (b) “Historical comparison rating” based on direction-aware comparison of available leads, applications, enrollments, L2W, L2A, L2E, W2A, A2E, CPL, and CAC against each available prior batch (higher is better for volumes/conversion rates; lower is better for CPL/CAC). Label this Good if more than half of comparable metrics improved, Mixed if improvements and declines are tied or neither side has a majority, and Poor if more than half deteriorated. Show the counts improved/declined/unchanged and never calculate a rating when evidence is insufficient. Do not treat missing values as zero and do not fabricate an overall score if the needed fields are unavailable.
-    2. “Plan vs Actual”: a compact table with leads, applications, enrollments, observed spend vs planned budget, Actual GSV, Planned GSV, GSV variance, and plan attainment where available. Then explain the single most material gap in 1–2 sentences.
+    2. “Plan vs Actual”: use the separate `plan_vs_actual_metrics` object in the evidence JSON. It is scoped to the user's selected source filter ({plan_vs_actual_source_filter}); all other report sections remain based on the full source mix. Show leads, applications, enrollments, observed spend vs planned budget, Actual GSV, Planned GSV, GSV variance, and plan attainment where available. State the selected source scope. Then explain the single most material gap in 1–2 sentences.
     3. “Current vs previous batch”, containing exactly these subsections:
        - “3.1 Volume and commercial outcomes”: leads, warm leads, applications, enrollments, program fee, Actual GSV.
        - “3.2 Conversion and acquisition efficiency”: L2W, L2A, L2E, W2A, A2E, CPL, CAC.
@@ -5973,7 +5999,7 @@ else:
 
     @st.cache_data
     def load_category_data(path: str):
-        return pd.read_csv(path, low_memory=False)
+        return normalize_source_columns(pd.read_csv(path, low_memory=False))
 
     try:
         category_raw_df = load_category_data(str(category_data_path))
@@ -6025,6 +6051,8 @@ if _app_wide_question:
 
     try:
         _chat_df = pd.read_csv(_primary_data_path, low_memory=False) if _primary_data_path.exists() else pd.DataFrame()
+        _chat_df = normalize_source_columns(_chat_df)
+        _chat_df = apply_paid_non_paid_filter(_chat_df, selected_source_filter)
     except Exception:
         _chat_df = pd.DataFrame()
 
@@ -6034,6 +6062,7 @@ if _app_wide_question:
         question=_app_wide_question,
         session_state=st.session_state,
         selected_program_code=_selected_code_for_chat,
+        source_filter=selected_source_filter,
     )
 
     with st.chat_message("assistant"):
