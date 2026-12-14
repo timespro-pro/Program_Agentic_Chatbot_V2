@@ -4403,6 +4403,60 @@ def markdown_to_html(content):
 
 
 # =========================================================
+# POST-GENERATION PLAN VS ACTUAL SOURCE FILTER
+# =========================================================
+def render_plan_vs_actual_output():
+    """Render the Plan vs Actual table with its own post-generation source selector."""
+    selected_code = st.session_state.get("plan_actual_program_code")
+    if not selected_code:
+        return
+    source_choice = st.session_state.get("plan_actual_output_source_filter", "All")
+    old_batches = st.session_state.get("plan_actual_old_batches", [])
+    result = build_overall_program_analysis(
+        raw_df=raw_df,
+        program_code=str(selected_code),
+        selected_old_batches=old_batches,
+        plan_vs_actual_source_filter=source_choice,
+    )
+    if result.get("error"):
+        st.warning(result["error"])
+        return
+    metrics = result["batches"][0].get("plan_vs_actual_metrics", {})
+    def _fmt_count(value):
+        return "N/A" if value is None else f"{value:,.0f}"
+    def _fmt_money(value):
+        return "N/A" if value is None else f"₹{value:,.0f}"
+    def _fmt_pct(value):
+        return "N/A" if value is None else f"{value * 100:,.2f}%"
+    rows = [
+        ("Leads", _fmt_count(metrics.get("planned_leads")), _fmt_count(metrics.get("leads")), metrics.get("lead_plan_attainment_pct")),
+        ("Applications", _fmt_count(metrics.get("planned_applications")), _fmt_count(metrics.get("applications")), metrics.get("application_plan_attainment_pct")),
+        ("Enrollments", _fmt_count(metrics.get("planned_enrollments")), _fmt_count(metrics.get("enrollments")), metrics.get("enrollment_plan_attainment_pct")),
+        ("Spend / budget", _fmt_money(metrics.get("planned_budget")), _fmt_money(metrics.get("spend_observed")), metrics.get("budget_attainment_pct")),
+        ("Actual GSV", "N/A", _fmt_money(metrics.get("actual_gsv")), None),
+        ("Planned GSV", _fmt_money(metrics.get("planned_gsv")), "N/A", None),
+        ("GSV variance", "N/A", _fmt_money(metrics.get("gsv_variance")), None),
+        ("GSV attainment", _fmt_money(metrics.get("planned_gsv")), _fmt_money(metrics.get("actual_gsv")), metrics.get("gsv_plan_attainment_pct")),
+    ]
+    html_rows = "".join(
+        "<tr>" + "".join(f"<td>{html.escape(str(cell))}</td>" for cell in (label, planned, actual, ("N/A" if attainment is None else f"{attainment*100:,.2f}%"))) + "</tr>"
+        for label, planned, actual, attainment in rows
+    )
+    render_html(f"""
+    <div class="ai-section">
+      <div class="ai-section-title">2. Plan vs Actual — {html.escape(source_choice)} sources</div>
+      <div class="ai-section-body">
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr><th>Metric</th><th>Planned</th><th>Actual</th><th>Plan attainment</th></tr></thead>
+          <tbody>{html_rows}</tbody>
+        </table>
+        <p style="margin-top:12px">The figures above are recalculated from the selected source group. Other generated analysis sections are unchanged.</p>
+      </div>
+    </div>
+    """)
+
+
+# =========================================================
 # RENDER AI DIAGNOSIS
 # =========================================================
 
@@ -4592,6 +4646,18 @@ def render_ai_diagnosis(
             title
         )
 
+        if re.search(r"plan\s*vs\s*actual|planned\s+versus\s+actual", str(title), re.I):
+            left, right = st.columns([4, 1.25], vertical_alignment="center")
+            with right:
+                st.selectbox(
+                    "Source",
+                    options=SOURCE_FILTER_OPTIONS,
+                    key="plan_actual_output_source_filter",
+                    help="Recalculates only the Plan vs Actual table after the report has been generated.",
+                    label_visibility="collapsed",
+                )
+            render_plan_vs_actual_output()
+            continue
 
         body_html = markdown_to_html(
             content
@@ -5179,20 +5245,6 @@ if selected_page == "Program Analysis":
 
 
     # =========================================================
-    # PLAN VS ACTUAL SOURCE SCOPE
-    # =========================================================
-    plan_vs_actual_source_filter = st.selectbox(
-        "Plan vs Actual source filter",
-        options=SOURCE_FILTER_OPTIONS,
-        index=0,
-        key="plan_vs_actual_source_filter",
-        help=(
-            "Scopes only the Plan vs Actual section. All other sections continue "
-            "to use the complete source mix."
-        ),
-    )
-
-    # =========================================================
     # ACTION BUTTONS
     # =========================================================
 
@@ -5258,15 +5310,16 @@ if selected_page == "Program Analysis":
             selected_old_for_analysis = list(dict.fromkeys(
                 code for code in old_batch_codes if code in old_options
             ))[:3]
+            st.session_state["plan_actual_program_code"] = program_code
+            st.session_state["plan_actual_old_batches"] = selected_old_for_analysis
             st.session_state.source_popup_batches = selected_old_for_analysis
             st.session_state.source_popup_new_batch = program_code
             cache_key = make_cache_key(
                 program_code=program_code,
                 primary_data_path=primary_data_path,
                 advisor_data_path=advisor_data_path,
-                prompt_version="overall-program-prompt-v7-plan-vs-actual-source-scope-and-old-batch-widget-fix",
+                prompt_version="overall-program-prompt-v8-post-generation-plan-vs-actual-filter",
                 selected_old_batches=selected_old_for_analysis,
-                plan_vs_actual_source_filter=plan_vs_actual_source_filter,
             )
 
             with st.container():
@@ -5294,8 +5347,7 @@ if selected_page == "Program Analysis":
                                 program_code=program_code,
                                 advisor_df=advisor_df,
                                 selected_old_batches=selected_old_for_analysis,
-                                plan_vs_actual_source_filter=plan_vs_actual_source_filter,
-                            )
+                                            )
                             if overall_result.get("error"):
                                 st.error(overall_result["error"])
                                 st.stop()
@@ -5312,7 +5364,7 @@ if selected_page == "Program Analysis":
     REQUIRED OUTPUT — preserve this approved section order and naming exactly; do not invent extra top-level sections:
     1. “Executive Diagnosis + Summary of Reason”: start with one concise paragraph (maximum 2 sentences) stating whether the program is doing well, poorly, or mixed against plan and history. Follow with 4–6 short, evidence-backed bullets explaining the largest drivers.
     Immediately after section 1, add a new section titled “Where it went wrong”. Keep this section focused on why the program is underperforming or mixed, using 4–5 numbered, concise evidence-backed points. Explicitly compare plan vs actual and the selected current batch vs the previous and previous-to-previous batches where available. Quantify the gaps with actual values and percentages/percentage points. Do not assume a metric is bad merely because it changed: interpret conversion rates as higher-is-better and CPL/CAC as lower-is-better. Distinguish observed facts from hypotheses, and say when evidence is insufficient. Include two transparent ratings when the required data exists: (a) “Plan attainment rating” based on the average attainment of available planned leads, applications, enrollments, and GSV metrics (cap each attainment at 100% for scoring; exclude unavailable plan metrics), with 90–100 = Good, 75–89 = Watch, below 75 = Poor; show the underlying attainment percentage and metrics included; and (b) “Historical comparison rating” based on direction-aware comparison of available leads, applications, enrollments, L2W, L2A, L2E, W2A, A2E, CPL, and CAC against each available prior batch (higher is better for volumes/conversion rates; lower is better for CPL/CAC). Label this Good if more than half of comparable metrics improved, Mixed if improvements and declines are tied or neither side has a majority, and Poor if more than half deteriorated. Show the counts improved/declined/unchanged and never calculate a rating when evidence is insufficient. Do not treat missing values as zero and do not fabricate an overall score if the needed fields are unavailable.
-    2. “Plan vs Actual”: use the separate `plan_vs_actual_metrics` object in the evidence JSON. It is scoped to the user's selected source filter ({plan_vs_actual_source_filter}); all other report sections remain based on the full source mix. Show leads, applications, enrollments, observed spend vs planned budget, Actual GSV, Planned GSV, GSV variance, and plan attainment where available. State the selected source scope. Then explain the single most material gap in 1–2 sentences.
+    2. “Plan vs Actual”: use the separate `plan_vs_actual_metrics` object in the evidence JSON for the full source mix. Show leads, applications, enrollments, observed spend vs planned budget, Actual GSV, Planned GSV, GSV variance, and plan attainment where available. This section will be interactively recalculated from source rows after generation.
     3. “Current vs previous batch”, containing exactly these subsections:
        - “3.1 Volume and commercial outcomes”: leads, warm leads, applications, enrollments, program fee, Actual GSV.
        - “3.2 Conversion and acquisition efficiency”: L2W, L2A, L2E, W2A, A2E, CPL, CAC.
