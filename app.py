@@ -4442,15 +4442,33 @@ def render_plan_vs_actual_output():
         "<tr>" + "".join(f"<td>{html.escape(str(cell))}</td>" for cell in (label, planned, actual, ("N/A" if attainment is None else f"{attainment*100:,.2f}%"))) + "</tr>"
         for label, planned, actual, attainment in rows
     )
+
+    # Explain source-plan allocation when the selected source group has no plan rows,
+    # or when the selected group contains every plan allocation for this batch.
+    batch_rows = raw_df[raw_df["program_code"].astype(str).str.strip().eq(str(selected_code).strip())].copy()
+    plan_columns = ["Planned_Budget", "Planned_Lead", "Planned_Application", "Planned_Enrollment", "Planned_GSV"]
+    available_plan_columns = [c for c in plan_columns if c in batch_rows.columns]
+    all_plan = batch_rows[available_plan_columns].apply(pd.to_numeric, errors="coerce").sum(min_count=1) if available_plan_columns else pd.Series(dtype=float)
+    selected_plan_rows = apply_paid_non_paid_filter(batch_rows, source_choice)
+    selected_plan = selected_plan_rows[available_plan_columns].apply(pd.to_numeric, errors="coerce").sum(min_count=1) if available_plan_columns else pd.Series(dtype=float)
+    if available_plan_columns and selected_plan.isna().all():
+        plan_note = "No planned allocations are recorded for this source group; planned values are shown as N/A rather than inferred."
+    elif available_plan_columns and source_choice != "All" and all_plan.notna().any() and selected_plan.fillna(0).equals(all_plan.fillna(0)):
+        plan_note = "All recorded plan allocations for this batch belong to the selected source group. Therefore, planned totals match All; actual results are filtered to the selected sources."
+    else:
+        plan_note = "Planned and actual values are both recalculated from the selected source group."
+
     render_html(f"""
     <div class="ai-section">
       <div class="ai-section-title">2. Plan vs Actual — {html.escape(source_choice)} sources</div>
       <div class="ai-section-body">
-        <table style="width:100%;border-collapse:collapse">
-          <thead><tr><th>Metric</th><th>Planned</th><th>Actual</th><th>Plan attainment</th></tr></thead>
-          <tbody>{html_rows}</tbody>
-        </table>
-        <p style="margin-top:12px">The figures above are recalculated from the selected source group. Other generated analysis sections are unchanged.</p>
+        <div class="report-table-wrap">
+          <table class="report-table">
+            <thead><tr><th>Metric</th><th>Planned</th><th>Actual</th><th>Plan attainment</th></tr></thead>
+            <tbody>{html_rows}</tbody>
+          </table>
+        </div>
+        <p style="margin-top:12px">{html.escape(plan_note)} Other generated analysis sections are unchanged.</p>
       </div>
     </div>
     """)
