@@ -13,6 +13,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from source_filter import apply_source_filter, SOURCE_FILTER_OPTIONS
+
 
 # Source-level additive measures: aggregate across source_created to one program.
 ADDITIVE = [
@@ -994,13 +996,10 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
                     f'<polyline points="{x1:.1f},{y1:.1f} {x2:.1f},{y2:.1f} {x3:.1f},{y3:.1f}" '
                     f'fill="none" stroke="{color}" stroke-width="1.8"/>'
                 )
+                # Keep the category name and percentage together on one line.
                 svg_parts.append(
-                    f'<text class="cat-label" x="{tx:.1f}" y="{y3-3:.1f}" text-anchor="{anchor}">'
-                    f'{category_text}</text>'
-                )
-                svg_parts.append(
-                    f'<text class="cat-value" x="{tx:.1f}" y="{y3+17:.1f}" text-anchor="{anchor}">'
-                    f'{share_text}</text>'
+                    f'<text class="cat-label" x="{tx:.1f}" y="{y3+4:.1f}" text-anchor="{anchor}">'
+                    f'{category_text} ({share_text})</text>'
                 )
 
             svg_parts.append("</svg>")
@@ -1040,18 +1039,31 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
             paragraph += " There are too few batches with at least 30 leads for a reliable within-category ranking."
         st.write(paragraph)
 
-    # 3. Funnel performance
+    # 3. Funnel performance — drill down to one of the categories selected above.
     st.markdown("### 3. Funnel performance")
-    total_leads = scope.leads.sum(min_count=1)
-    total_warm = scope.warm_leads.sum(min_count=1)
-    total_apps = scope.applications.sum(min_count=1)
-    total_enrol = scope.enrollments.sum(min_count=1)
+    funnel_categories = sorted(scope["category"].dropna().astype(str).unique().tolist())
+    funnel_category_col, _ = st.columns([1, 3])
+    with funnel_category_col:
+        selected_funnel_category = st.selectbox(
+            "Category",
+            options=funnel_categories,
+            index=0,
+            key="cat_v5_funnel_category",
+            help="Choose one of the categories selected in the analysis scope above. Funnel metrics update for that category only.",
+        ) if funnel_categories else None
+
+    funnel_scope = scope[scope["category"].astype(str) == str(selected_funnel_category)].copy() if selected_funnel_category else scope.iloc[0:0].copy()
+    total_leads = pd.to_numeric(funnel_scope.leads, errors="coerce").sum(min_count=1)
+    total_warm = pd.to_numeric(funnel_scope.warm_leads, errors="coerce").sum(min_count=1)
+    total_apps = pd.to_numeric(funnel_scope.applications, errors="coerce").sum(min_count=1)
+    total_enrol = pd.to_numeric(funnel_scope.enrollments, errors="coerce").sum(min_count=1)
     funnel = pd.DataFrame([
         {"Funnel stage": "Lead → Warm lead", "Volume": total_warm, "Conversion": total_warm / total_leads if pd.notna(total_leads) and total_leads > 0 else np.nan},
         {"Funnel stage": "Lead → Application", "Volume": total_apps, "Conversion": total_apps / total_leads if pd.notna(total_leads) and total_leads > 0 else np.nan},
         {"Funnel stage": "Application → Enrollment", "Volume": total_enrol, "Conversion": total_enrol / total_apps if pd.notna(total_apps) and total_apps > 0 else np.nan},
         {"Funnel stage": "Lead → Enrollment", "Volume": total_enrol, "Conversion": total_enrol / total_leads if pd.notna(total_leads) and total_leads > 0 else np.nan},
     ])
+    funnel["Volume"] = funnel["Volume"].map(n)
     funnel["Conversion"] = funnel["Conversion"].map(p)
     st.dataframe(funnel, use_container_width=True, hide_index=True)
 
@@ -1084,9 +1096,9 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
         (label, col) for label, col in yoy_metric_options
         if col in batch_table.columns or col in {"CPL", "CAC", "GSV_per_enrollment"}
     ]
-    yoy_metric_col1, yoy_metric_col2 = st.columns([3, 1])
+    yoy_metric_col1, yoy_metric_col2, yoy_metric_col3 = st.columns([2.2, 1, 1])
     with yoy_metric_col1:
-        st.write("Select a metric to compare across financial years.")
+        st.write("Select a metric and source segment to compare across financial years.")
     with yoy_metric_col2:
         yoy_metric_label = st.selectbox(
             "Comparison metric",
@@ -1098,11 +1110,28 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
             key="cat_program_yoy_metric",
             label_visibility="collapsed",
         )
+    with yoy_metric_col3:
+        yoy_source_filter = st.selectbox(
+            "Source segment",
+            SOURCE_FILTER_OPTIONS,
+            index=0,
+            key="cat_program_yoy_source_filter",
+            label_visibility="collapsed",
+        )
     yoy_metric = dict(yoy_available)[yoy_metric_label]
+
+    # Apply the source selector only to this year-over-year comparison.
+    # Other Category Analysis sections continue using the complete dataset.
+    yoy_raw = apply_source_filter(raw_df, yoy_source_filter)
+    selected_batch_codes = set(scope.program_code.astype(str))
+    if "program_code" in yoy_raw.columns:
+        yoy_raw = yoy_raw[yoy_raw.program_code.astype(str).isin(selected_batch_codes)].copy()
+    if "financial_year" in yoy_raw.columns:
+        yoy_raw = yoy_raw[yoy_raw.financial_year.astype(str).isin([str(x) for x in selected_fys])].copy()
 
     # Derive a stable program identity from program_name, not program_code.
     # Names such as "..._01", "..._02", etc. are the same program with different batches.
-    program_yoy_source = scope.copy()
+    program_yoy_source = yoy_raw.copy()
     if "program_name" in program_yoy_source:
         program_yoy_source["_program_identity"] = (
             program_yoy_source["program_name"]
