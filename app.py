@@ -6133,7 +6133,6 @@ if _app_wide_question:
         question=_app_wide_question,
         session_state=st.session_state,
         selected_program_code=_selected_code_for_chat,
-        source_filter=selected_source_filter,
     )
 
     with st.chat_message("assistant"):
