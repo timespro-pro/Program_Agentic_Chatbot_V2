@@ -4475,6 +4475,164 @@ def render_plan_vs_actual_output():
 
 
 # =========================================================
+# PDF EXPORT — GENERATED PROGRAM ANALYSIS
+# =========================================================
+def build_program_analysis_pdf(analysis_text: str, program_code: str, source_choice: str = "All") -> bytes:
+    """Create a downloadable PDF from the already-generated report and live Plan vs Actual selection."""
+    from io import BytesIO
+    from xml.sax.saxutils import escape
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_LEFT, TA_CENTER
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4, rightMargin=16*mm, leftMargin=16*mm,
+        topMargin=17*mm, bottomMargin=17*mm,
+        title=f"Program Performance Analysis - {program_code}",
+        author="Program Performance Analysis Agent",
+    )
+
+    # DejaVu supports the rupee symbol and common Unicode characters on Streamlit Linux.
+    regular_font, bold_font = "Helvetica", "Helvetica-Bold"
+    font_candidates = [
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        ("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"),
+    ]
+    for regular_path, bold_path in font_candidates:
+        if Path(regular_path).exists() and Path(bold_path).exists():
+            try:
+                pdfmetrics.registerFont(TTFont("ReportSans", regular_path))
+                pdfmetrics.registerFont(TTFont("ReportSans-Bold", bold_path))
+                regular_font, bold_font = "ReportSans", "ReportSans-Bold"
+                break
+            except Exception:
+                pass
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle("ReportTitle", parent=styles["Title"], fontName=bold_font,
+        fontSize=18, leading=23, textColor=colors.HexColor("#15347A"), alignment=TA_LEFT, spaceAfter=5)
+    meta_style = ParagraphStyle("ReportMeta", parent=styles["Normal"], fontName=regular_font,
+        fontSize=8.5, leading=12, textColor=colors.HexColor("#596579"), spaceAfter=10)
+    h_style = ParagraphStyle("ReportHeading", parent=styles["Heading2"], fontName=bold_font,
+        fontSize=11.5, leading=15, textColor=colors.HexColor("#173B86"), spaceBefore=10, spaceAfter=5, keepWithNext=True)
+    body_style = ParagraphStyle("ReportBody", parent=styles["BodyText"], fontName=regular_font,
+        fontSize=8.8, leading=13, textColor=colors.HexColor("#202938"), spaceAfter=5)
+    bullet_style = ParagraphStyle("ReportBullet", parent=body_style, leftIndent=12, firstLineIndent=-8, spaceAfter=4)
+    cell_style = ParagraphStyle("ReportCell", parent=body_style, fontSize=7.5, leading=10, spaceAfter=0)
+    header_cell_style = ParagraphStyle("ReportHeaderCell", parent=cell_style, fontName=bold_font, textColor=colors.white)
+
+    story = [Paragraph("Program Performance Analysis Report", title_style),
+             Paragraph(f"<b>Program / Batch:</b> {escape(str(program_code))} &nbsp;&nbsp; <b>Plan vs Actual source filter:</b> {escape(str(source_choice))} &nbsp;&nbsp; <b>Generated:</b> {pd.Timestamp.now().strftime('%d %b %Y, %H:%M')}", meta_style)]
+
+    def add_table(rows):
+        if not rows:
+            return
+        cooked=[]
+        for ri, row in enumerate(rows):
+            cooked.append([Paragraph(escape(str(cell)).replace("\n", "<br/>"), header_cell_style if ri == 0 else cell_style) for cell in row])
+        col_count=max(len(r) for r in rows)
+        widths=[(A4[0]-32*mm)/col_count]*col_count
+        tbl=Table(cooked, colWidths=widths, repeatRows=1, hAlign="LEFT")
+        tbl.setStyle(TableStyle([
+            ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#1D3F8F")),
+            ("TEXTCOLOR", (0,0), (-1,0), colors.white),
+            ("GRID", (0,0), (-1,-1), 0.35, colors.HexColor("#B9C5D8")),
+            ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#F1F4FA")]),
+            ("VALIGN", (0,0), (-1,-1), "TOP"),
+            ("LEFTPADDING", (0,0), (-1,-1), 5), ("RIGHTPADDING", (0,0), (-1,-1), 5),
+            ("TOPPADDING", (0,0), (-1,-1), 5), ("BOTTOMPADDING", (0,0), (-1,-1), 5),
+        ]))
+        story.extend([tbl, Spacer(1, 5)])
+
+    # Parse the existing generated Markdown without calling the LLM again.
+    lines = str(analysis_text or "").replace("```markdown", "").replace("```md", "").replace("```", "").splitlines()
+    table_rows=[]
+    def flush_table():
+        nonlocal table_rows
+        if table_rows:
+            # Markdown separator rows contain only dashes/colons and are not data.
+            cleaned=[r for r in table_rows if not all(re.fullmatch(r"\s*:?-{2,}:?\s*", c or "") for c in r)]
+            add_table(cleaned)
+            table_rows=[]
+    skipping_plan_section = False
+    for raw_line in lines:
+        line=raw_line.strip()
+        if re.match(r"^#{1,6}\s+", line):
+            heading_text = re.sub(r"^#{1,6}\s+", "", line).strip()
+            skipping_plan_section = bool(re.search(r"plan\s*vs\s*actual|planned\s+versus\s+actual", heading_text, re.I))
+            if skipping_plan_section:
+                flush_table()
+                continue
+        elif skipping_plan_section:
+            continue
+        if not line:
+            flush_table(); story.append(Spacer(1, 2)); continue
+        if line.startswith("|") and line.endswith("|"):
+            cells=[c.strip() for c in line.strip("|").split("|")]
+            table_rows.append(cells); continue
+        flush_table()
+        heading=re.match(r"^(#{1,6})\s+(.*)$", line)
+        if heading:
+            story.append(Paragraph(escape(heading.group(2)), h_style)); continue
+        bullet=re.match(r"^[-*•]\s+(.*)$", line)
+        numbered=re.match(r"^(\d+[.)])\s+(.*)$", line)
+        content=bullet.group(1) if bullet else (f"{numbered.group(1)} {numbered.group(2)}" if numbered else line)
+        content=escape(content)
+        content=re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", content)
+        content=re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<i>\1</i>", content)
+        if bullet:
+            story.append(Paragraph("• " + content, bullet_style))
+        else:
+            story.append(Paragraph(content, body_style))
+    flush_table()
+
+    # Add the interactive Plan vs Actual values exactly as currently selected in the UI.
+    selected_code = st.session_state.get("plan_actual_program_code") or program_code
+    old_batches = st.session_state.get("plan_actual_old_batches", [])
+    try:
+        result = build_overall_program_analysis(
+            raw_df=raw_df, program_code=str(selected_code), selected_old_batches=old_batches,
+            plan_vs_actual_source_filter=source_choice,
+        )
+        if not result.get("error") and result.get("batches"):
+            metrics=result["batches"][0].get("plan_vs_actual_metrics", {})
+            def fmt_count(v): return "N/A" if v is None else f"{v:,.0f}"
+            def fmt_money(v): return "N/A" if v is None else f"₹{v:,.0f}"
+            def fmt_pct(v): return "N/A" if v is None else f"{v*100:,.2f}%"
+            rows=[["Metric", "Planned", "Actual", "Plan attainment"],
+                ["Leads", fmt_count(metrics.get("planned_leads")), fmt_count(metrics.get("leads")), fmt_pct(metrics.get("lead_plan_attainment_pct"))],
+                ["Applications", fmt_count(metrics.get("planned_applications")), fmt_count(metrics.get("applications")), fmt_pct(metrics.get("application_plan_attainment_pct"))],
+                ["Enrollments", fmt_count(metrics.get("planned_enrollments")), fmt_count(metrics.get("enrollments")), fmt_pct(metrics.get("enrollment_plan_attainment_pct"))],
+                ["Spend / budget", fmt_money(metrics.get("planned_budget")), fmt_money(metrics.get("spend_observed")), fmt_pct(metrics.get("budget_attainment_pct"))],
+                ["Actual GSV", "N/A", fmt_money(metrics.get("actual_gsv")), "N/A"],
+                ["Planned GSV", fmt_money(metrics.get("planned_gsv")), "N/A", "N/A"],
+                ["GSV variance", "N/A", fmt_money(metrics.get("gsv_variance")), "N/A"],
+                ["GSV attainment", fmt_money(metrics.get("planned_gsv")), fmt_money(metrics.get("actual_gsv")), fmt_pct(metrics.get("gsv_plan_attainment_pct"))]]
+            story.extend([Paragraph(f"2. Plan vs Actual — {escape(str(source_choice))} sources", h_style)])
+            add_table(rows)
+    except Exception:
+        # Do not block the report download if the optional live table cannot be recalculated.
+        pass
+
+    def footer(canvas, document):
+        canvas.saveState()
+        canvas.setFont(regular_font, 7)
+        canvas.setFillColor(colors.HexColor("#687386"))
+        canvas.drawString(16*mm, 9*mm, "Program Performance Analysis Agent")
+        canvas.drawRightString(A4[0]-16*mm, 9*mm, f"Page {document.page}")
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    return buffer.getvalue()
+
+
+# =========================================================
 # RENDER AI DIAGNOSIS
 # =========================================================
 
@@ -6039,6 +6197,33 @@ if selected_page == "Program Analysis":
         render_ai_diagnosis(
             st.session_state.analysis_text
         )
+
+        # Download the already-generated report; no new LLM request is made.
+        _pdf_program_code = (
+            st.session_state.get("plan_actual_program_code")
+            or st.session_state.get("selected_program")
+            or "program_analysis"
+        )
+        _pdf_source_choice = st.session_state.get("plan_actual_output_source_filter", "All")
+        try:
+            _pdf_bytes = build_program_analysis_pdf(
+                st.session_state.analysis_text,
+                str(_pdf_program_code),
+                _pdf_source_choice,
+            )
+            _safe_pdf_name = re.sub(r"[^A-Za-z0-9_-]+", "_", str(_pdf_program_code)).strip("_") or "program_analysis"
+            st.download_button(
+                label="⬇ Download PDF Report",
+                data=_pdf_bytes,
+                file_name=f"{_safe_pdf_name}_performance_report.pdf",
+                mime="application/pdf",
+                type="primary",
+                key="download_generated_program_analysis_pdf",
+                width="content",
+                help="Downloads the analysis currently displayed, including the selected Plan vs Actual source filter.",
+            )
+        except Exception as _pdf_exc:
+            st.warning(f"Unable to prepare the PDF report: {_pdf_exc}")
 
     # =========================================================
     # OPTIMAL LAUNCH METRICS
