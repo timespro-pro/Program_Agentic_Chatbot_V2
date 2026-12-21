@@ -75,42 +75,10 @@ if "source_popup_new_batch" not in st.session_state:
 
 
 # =========================================================
-# BACKGROUND IMAGE LOADER
+# APP PATHS (NO BACKGROUND IMAGE)
 # =========================================================
-# Keep these two PNG files in the same folder as app.py
-# (or inside an assets/ folder) when deploying.
-# The exact supplied images are used as the UI background.
 
 APP_DIR = Path(__file__).resolve().parent
-
-
-def _load_background_data_uri(filename):
-    candidates = [
-        APP_DIR / filename,
-        APP_DIR / "assets" / filename,
-    ]
-
-    for image_path in candidates:
-        try:
-            if image_path.exists():
-                encoded = base64.b64encode(
-                    image_path.read_bytes()
-                ).decode("utf-8")
-
-                return f"data:image/png;base64,{encoded}"
-        except Exception:
-            continue
-
-    return None
-
-
-LIGHT_BACKGROUND_IMAGE = _load_background_data_uri(
-    "light_mode_background.png"
-)
-
-DARK_BACKGROUND_IMAGE = _load_background_data_uri(
-    "dark_mode_background.png"
-)
 
 # =========================================================
 # THEME
@@ -121,10 +89,7 @@ if st.session_state.dark_mode:
     TEXT = "#F7F9FF"
     TEXT_SECONDARY = "#B4C6ED"
 
-    PAGE_BACKGROUND = (
-        f'url("{DARK_BACKGROUND_IMAGE}") center center / cover no-repeat fixed'
-        if DARK_BACKGROUND_IMAGE
-        else """
+    PAGE_BACKGROUND = """
         radial-gradient(
             ellipse 75% 72% at 50% 48%,
             #0D2B73 0%,
@@ -132,8 +97,7 @@ if st.session_state.dark_mode:
             #061845 70%,
             #061331 100%
         )
-        """
-    )
+    """
 
     CARD_BACKGROUND = "rgba(23, 48, 105, 0.42)"
     CARD_BORDER = "rgba(161, 187, 238, 0.32)"
@@ -156,17 +120,13 @@ else:
     TEXT = "#09255D"
     TEXT_SECONDARY = "#526A98"
 
-    PAGE_BACKGROUND = (
-        f'url("{LIGHT_BACKGROUND_IMAGE}") center center / cover no-repeat fixed'
-        if LIGHT_BACKGROUND_IMAGE
-        else """
+    PAGE_BACKGROUND = """
         radial-gradient(
             ellipse 31% 29% at 7% 100%,
             rgba(48, 91, 207, 0.96) 0%,
             rgba(48, 91, 207, 0.68) 42%,
             rgba(48, 91, 207, 0.00) 78%
         ),
-
         linear-gradient(
             153deg,
             transparent 0%,
@@ -174,7 +134,6 @@ else:
             rgba(205, 185, 212, 0.86) 60%,
             rgba(205, 185, 212, 0.86) 100%
         ),
-
         linear-gradient(
             45deg,
             transparent 0%,
@@ -182,17 +141,14 @@ else:
             rgba(226, 55, 82, 0.95) 83%,
             rgba(226, 55, 82, 0.95) 100%
         ),
-
         radial-gradient(
             ellipse 58% 42% at 46% 3%,
             rgba(194, 204, 225, 0.92) 0%,
             rgba(219, 225, 239, 0.72) 55%,
             rgba(255, 255, 255, 0) 100%
         ),
-
         #FFFFFF
-        """
-    )
+    """
 
     CARD_BACKGROUND = "rgba(255, 255, 255, 0.58)"
     CARD_BORDER = "rgba(90, 119, 180, 0.32)"
