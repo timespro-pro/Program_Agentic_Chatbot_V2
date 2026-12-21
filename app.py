@@ -75,10 +75,42 @@ if "source_popup_new_batch" not in st.session_state:
 
 
 # =========================================================
-# APP PATHS (NO BACKGROUND IMAGE)
+# BACKGROUND IMAGE LOADER
 # =========================================================
+# Keep these two PNG files in the same folder as app.py
+# (or inside an assets/ folder) when deploying.
+# The exact supplied images are used as the UI background.
 
 APP_DIR = Path(__file__).resolve().parent
+
+
+def _load_background_data_uri(filename):
+    candidates = [
+        APP_DIR / filename,
+        APP_DIR / "assets" / filename,
+    ]
+
+    for image_path in candidates:
+        try:
+            if image_path.exists():
+                encoded = base64.b64encode(
+                    image_path.read_bytes()
+                ).decode("utf-8")
+
+                return f"data:image/png;base64,{encoded}"
+        except Exception:
+            continue
+
+    return None
+
+
+LIGHT_BACKGROUND_IMAGE = _load_background_data_uri(
+    "light_mode_background.png"
+)
+
+DARK_BACKGROUND_IMAGE = _load_background_data_uri(
+    "dark_mode_background.png"
+)
 
 # =========================================================
 # THEME
@@ -89,7 +121,10 @@ if st.session_state.dark_mode:
     TEXT = "#F7F9FF"
     TEXT_SECONDARY = "#B4C6ED"
 
-    PAGE_BACKGROUND = """
+    PAGE_BACKGROUND = (
+        f'url("{DARK_BACKGROUND_IMAGE}") center center / cover no-repeat fixed'
+        if DARK_BACKGROUND_IMAGE
+        else """
         radial-gradient(
             ellipse 75% 72% at 50% 48%,
             #0D2B73 0%,
@@ -97,7 +132,8 @@ if st.session_state.dark_mode:
             #061845 70%,
             #061331 100%
         )
-    """
+        """
+    )
 
     CARD_BACKGROUND = "rgba(23, 48, 105, 0.42)"
     CARD_BORDER = "rgba(161, 187, 238, 0.32)"
@@ -120,13 +156,17 @@ else:
     TEXT = "#09255D"
     TEXT_SECONDARY = "#526A98"
 
-    PAGE_BACKGROUND = """
+    PAGE_BACKGROUND = (
+        f'url("{LIGHT_BACKGROUND_IMAGE}") center center / cover no-repeat fixed'
+        if LIGHT_BACKGROUND_IMAGE
+        else """
         radial-gradient(
             ellipse 31% 29% at 7% 100%,
             rgba(48, 91, 207, 0.96) 0%,
             rgba(48, 91, 207, 0.68) 42%,
             rgba(48, 91, 207, 0.00) 78%
         ),
+
         linear-gradient(
             153deg,
             transparent 0%,
@@ -134,6 +174,7 @@ else:
             rgba(205, 185, 212, 0.86) 60%,
             rgba(205, 185, 212, 0.86) 100%
         ),
+
         linear-gradient(
             45deg,
             transparent 0%,
@@ -141,14 +182,17 @@ else:
             rgba(226, 55, 82, 0.95) 83%,
             rgba(226, 55, 82, 0.95) 100%
         ),
+
         radial-gradient(
             ellipse 58% 42% at 46% 3%,
             rgba(194, 204, 225, 0.92) 0%,
             rgba(219, 225, 239, 0.72) 55%,
             rgba(255, 255, 255, 0) 100%
         ),
+
         #FFFFFF
-    """
+        """
+    )
 
     CARD_BACKGROUND = "rgba(255, 255, 255, 0.58)"
     CARD_BORDER = "rgba(90, 119, 180, 0.32)"
@@ -5196,74 +5240,6 @@ selected_page = st.radio(
     key="main_analysis_page",
     label_visibility="collapsed",
 )
-
-# Page-specific ambient motion. Both pages share the TimesPro blue/purple visual
-# language, but use different, restrained effects so the dashboards feel distinct.
-if selected_page == "Program Analysis":
-    render_html(
-        """
-        <style>
-        .timespro-page-atmosphere { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-        .stMainBlockContainer { position: relative; z-index: 2; }
-        .timespro-program-atmosphere:before,
-        .timespro-program-atmosphere:after {
-            content: ""; position: absolute; left: -35%; width: 170%; height: 3px;
-            background: linear-gradient(90deg, transparent 0%, rgba(42,128,255,0) 12%, rgba(92,166,255,.22) 32%, rgba(165,210,255,.78) 50%, rgba(92,166,255,.22) 68%, rgba(42,128,255,0) 88%, transparent 100%);
-            filter: drop-shadow(0 0 10px rgba(60,135,255,.62)) drop-shadow(0 0 22px rgba(60,135,255,.28));
-            animation: programDataFlow 17s linear infinite; opacity: .95;
-        }
-        .timespro-program-atmosphere:before { top: 34%; }
-        .timespro-program-atmosphere:after { top: 69%; animation-duration: 23s; animation-delay: -8s; opacity: .65; }
-        .timespro-program-atmosphere .program-node {
-            position: absolute; width: 8px; height: 8px; border-radius: 50%;
-            background: rgba(190,220,255,.95); box-shadow: 0 0 14px 5px rgba(57,132,255,.48), 0 0 28px 8px rgba(57,132,255,.20);
-            animation: programNodeDrift 12s ease-in-out infinite;
-        }
-        .timespro-program-atmosphere .n1 { top: 25%; left: 12%; }
-        .timespro-program-atmosphere .n2 { top: 58%; left: 83%; animation-delay: -4s; }
-        .timespro-program-atmosphere .n3 { top: 82%; left: 39%; animation-delay: -7s; }
-        @keyframes programDataFlow { 0% { transform: translateX(-12%) scaleX(.72); opacity: 0; } 18% { opacity: .8; } 75% { opacity: .45; } 100% { transform: translateX(12%) scaleX(1.08); opacity: 0; } }
-        @keyframes programNodeDrift { 0%,100% { transform: translate3d(0,0,0); opacity: .22; } 50% { transform: translate3d(18px,-12px,0); opacity: .75; } }
-        @media (prefers-reduced-motion: reduce) { .timespro-page-atmosphere *, .timespro-page-atmosphere:before, .timespro-page-atmosphere:after { animation: none !important; } }
-        </style>
-        <div class="timespro-page-atmosphere timespro-program-atmosphere"><i class="program-node n1"></i><i class="program-node n2"></i><i class="program-node n3"></i></div>
-        """
-    )
-else:
-    render_html(
-        """
-        <style>
-        .timespro-page-atmosphere { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-        .stMainBlockContainer { position: relative; z-index: 2; }
-        .timespro-category-atmosphere:before,
-        .timespro-category-atmosphere:after {
-            content: ""; position: absolute; width: min(62vw, 760px); aspect-ratio: 1;
-            border: 2px solid rgba(125,177,255,.34); border-radius: 50%;
-            background: radial-gradient(circle, rgba(53,111,238,.12) 0%, rgba(53,111,238,.035) 42%, transparent 70%);
-            box-shadow: 0 0 24px rgba(70,132,255,.18), inset 0 0 24px rgba(70,132,255,.08);
-            left: 72%; top: 47%; transform: translate(-50%,-50%) scale(.72);
-            animation: categoryHalo 15s ease-in-out infinite;
-        }
-        .timespro-category-atmosphere:after {
-            width: min(42vw, 520px); left: 9%; top: 78%;
-            border-color: rgba(177,145,255,.30); box-shadow: 0 0 26px rgba(157,119,255,.18), inset 0 0 24px rgba(157,119,255,.08); animation-delay: -7.5s; animation-duration: 18s;
-        }
-        .timespro-category-atmosphere .category-dot {
-            position: absolute; width: 7px; height: 7px; border-radius: 50%;
-            background: rgba(190,215,255,.92); box-shadow: 0 0 14px 4px rgba(85,135,255,.42), 0 0 25px 7px rgba(85,135,255,.18);
-            animation: categoryDotPulse 5.5s ease-in-out infinite;
-        }
-        .timespro-category-atmosphere .c1 { left: 18%; top: 31%; }
-        .timespro-category-atmosphere .c2 { left: 88%; top: 24%; animation-delay: -1.8s; }
-        .timespro-category-atmosphere .c3 { left: 76%; top: 83%; animation-delay: -3.6s; }
-        .timespro-category-atmosphere .c4 { left: 43%; top: 91%; animation-delay: -2.6s; }
-        @keyframes categoryHalo { 0%,100% { opacity: .58; transform: translate(-50%,-50%) scale(.68); } 50% { opacity: .95; transform: translate(-50%,-50%) scale(1.08); } }
-        @keyframes categoryDotPulse { 0%,100% { opacity: .18; transform: scale(.7); } 50% { opacity: .72; transform: scale(1.55); } }
-        @media (prefers-reduced-motion: reduce) { .timespro-page-atmosphere *, .timespro-page-atmosphere:before, .timespro-page-atmosphere:after { animation: none !important; } }
-        </style>
-        <div class="timespro-page-atmosphere timespro-category-atmosphere"><i class="category-dot c1"></i><i class="category-dot c2"></i><i class="category-dot c3"></i><i class="category-dot c4"></i></div>
-        """
-    )
 
 if selected_page == "Program Analysis":
 
