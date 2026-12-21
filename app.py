@@ -4876,11 +4876,35 @@ if "welcome_intro_complete" not in st.session_state:
     st.session_state.welcome_intro_complete = False
 
 if not st.session_state.welcome_intro_complete:
+    # Embed the official white/red TimesPro logo in the welcome panel.
+    welcome_logo_path = next(
+        (
+            p for p in (
+                APP_DIR / "timespro_dark_mode_logo.png",
+                APP_DIR / "assets" / "timespro_dark_mode_logo.png",
+            )
+            if p.exists()
+        ),
+        None,
+    )
+    welcome_logo_html = ""
+    if welcome_logo_path is not None:
+        try:
+            logo_b64 = base64.b64encode(welcome_logo_path.read_bytes()).decode("ascii")
+            welcome_logo_html = (
+                f'<img class="welcome-logo" src="data:image/png;base64,{logo_b64}" '
+                'alt="TimesPro logo" />'
+            )
+        except Exception:
+            welcome_logo_html = '<div class="welcome-logo-text">TIMES<span>PRO</span></div>'
+    else:
+        welcome_logo_html = '<div class="welcome-logo-text">TIMES<span>PRO</span></div>'
+
     st.markdown(
-        """
+        f"""
         <style>
-        .welcome-screen {
-            min-height: calc(100vh - 4rem);
+        .welcome-screen {{
+            min-height: calc(100vh - 11rem);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -4889,7 +4913,7 @@ if not st.session_state.welcome_intro_complete:
             position: relative;
             overflow: hidden;
             border-radius: 28px;
-            padding: 48px 24px;
+            padding: 42px 24px;
             color: #F7F9FF;
             background:
               radial-gradient(circle at 50% 42%, rgba(39,112,255,.34), transparent 34%),
@@ -4897,28 +4921,64 @@ if not st.session_state.welcome_intro_complete:
             border: 1px solid rgba(170,198,255,.24);
             box-shadow: 0 25px 80px rgba(0,0,0,.24);
             animation: welcomeFadeIn .75s ease-out both;
-        }
-        .welcome-screen:before, .welcome-screen:after {
+        }}
+        .welcome-screen:before, .welcome-screen:after {{
             content: ""; position: absolute; width: 52vw; height: 52vw;
             border: 1px solid rgba(160,195,255,.13); border-radius: 50%;
             animation: orbitPulse 6s ease-in-out infinite;
-        }
-        .welcome-screen:after { width: 72vw; height: 72vw; animation-delay: -3s; }
-        .welcome-content { position: relative; z-index: 1; animation: riseIn 1s .15s both; }
-        .welcome-kicker { color: #8BB8FF; font-size: .78rem; letter-spacing: .22em; font-weight: 800; text-transform: uppercase; margin-bottom: 18px; }
-        .welcome-title { color: #fff; font-size: clamp(2rem, 5vw, 3.65rem); font-weight: 900; letter-spacing: -.045em; line-height: 1.08; margin: 0; }
-        .welcome-subtitle { color: #C8D8FF; font-size: 1.05rem; margin-top: 16px; }
-        .welcome-line { width: 150px; height: 4px; margin: 28px auto 0; border-radius: 9px; background: linear-gradient(90deg,#087BFF,#7A54E8,#FF3042); background-size: 200% 100%; animation: lineFlow 2.8s linear infinite; }
-        .welcome-spark { font-size: 2.3rem; margin-bottom: 18px; animation: sparkFloat 3s ease-in-out infinite; }
-        @keyframes welcomeFadeIn { from {opacity:0; transform:scale(.985)} to {opacity:1; transform:scale(1)} }
-        @keyframes riseIn { from {opacity:0; transform:translateY(22px)} to {opacity:1; transform:translateY(0)} }
-        @keyframes orbitPulse { 0%,100% {transform:scale(.94); opacity:.35} 50% {transform:scale(1.04); opacity:.8} }
-        @keyframes lineFlow { from {background-position:0 0} to {background-position:200% 0} }
-        @keyframes sparkFloat { 0%,100% {transform:translateY(0) rotate(-8deg)} 50% {transform:translateY(-8px) rotate(8deg)} }
-        @media (prefers-reduced-motion: reduce) { .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-line,.welcome-spark {animation:none !important;} }
+            pointer-events: none;
+        }}
+        .welcome-screen:after {{ width: 72vw; height: 72vw; animation-delay: -3s; }}
+        .welcome-content {{ position: relative; z-index: 1; animation: riseIn 1s .15s both; }}
+        .welcome-logo {{
+            display: block; width: min(265px, 58vw); height: auto;
+            max-height: 100px; object-fit: contain; margin: 0 auto 34px;
+            filter: drop-shadow(0 8px 24px rgba(0,0,0,.18));
+        }}
+        .welcome-logo-text {{ font-size: 2.3rem; font-weight: 900; color: #fff; margin: 0 auto 30px; letter-spacing: -.04em; }}
+        .welcome-logo-text span {{ color: #ff3042; }}
+        .welcome-kicker {{ color: #8BB8FF; font-size: .78rem; letter-spacing: .22em; font-weight: 800; text-transform: uppercase; margin-bottom: 18px; }}
+        .welcome-title {{ color: #fff; font-size: clamp(2rem, 5vw, 3.65rem); font-weight: 900; letter-spacing: -.045em; line-height: 1.08; margin: 0; }}
+        .welcome-subtitle {{ color: #C8D8FF; font-size: 1.05rem; margin-top: 16px; }}
+        .welcome-line {{ width: 150px; height: 4px; margin: 28px auto 0; border-radius: 9px; background: linear-gradient(90deg,#087BFF,#7A54E8,#FF3042); background-size: 200% 100%; animation: lineFlow 2.8s linear infinite; }}
+        .welcome-spark {{ font-size: 2.3rem; margin-bottom: 18px; animation: sparkFloat 3s ease-in-out infinite; }}
+        @keyframes welcomeFadeIn {{ from {{opacity:0; transform:scale(.985)}} to {{opacity:1; transform:scale(1)}} }}
+        @keyframes riseIn {{ from {{opacity:0; transform:translateY(22px)}} to {{opacity:1; transform:translateY(0)}} }}
+        @keyframes orbitPulse {{ 0%,100% {{transform:scale(.94); opacity:.35}} 50% {{transform:scale(1.04); opacity:.8}} }}
+        @keyframes lineFlow {{ from {{background-position:0 0}} to {{background-position:200% 0}} }}
+        @keyframes sparkFloat {{ 0%,100% {{transform:translateY(0) rotate(-8deg)}} 50% {{transform:translateY(-8px) rotate(8deg)}} }}
+        /* Silver glass CTA, positioned below the welcome panel. */
+        .st-key-enter_welcome_dashboard {{
+            display: flex; justify-content: center; margin-top: 16px;
+            animation: riseIn .8s .35s both;
+        }}
+        .st-key-enter_welcome_dashboard button {{
+            width: min(360px, 82vw); min-height: 54px;
+            color: #F7FAFF !important; font-weight: 750 !important;
+            letter-spacing: .01em;
+            background: linear-gradient(135deg, rgba(238,244,255,.25), rgba(145,164,195,.13)) !important;
+            border: 1px solid rgba(226,235,250,.62) !important;
+            border-top-color: rgba(255,255,255,.9) !important;
+            border-radius: 16px !important;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 10px 28px rgba(0,0,0,.22), 0 0 22px rgba(194,211,238,.10) !important;
+            backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+            transition: transform .22s ease, background .22s ease, box-shadow .22s ease;
+        }}
+        .st-key-enter_welcome_dashboard button:hover {{
+            transform: translateY(-2px);
+            background: linear-gradient(135deg, rgba(248,251,255,.38), rgba(168,184,211,.22)) !important;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.58), 0 14px 34px rgba(0,0,0,.28), 0 0 26px rgba(208,222,245,.18) !important;
+            border-color: rgba(255,255,255,.85) !important;
+        }}
+        @media (max-width: 640px) {{
+            .welcome-screen {{ min-height: calc(100vh - 10rem); padding: 34px 18px; }}
+            .welcome-logo {{ width: min(220px, 60vw); margin-bottom: 26px; }}
+        }}
+        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-line,.welcome-spark,.st-key-enter_welcome_dashboard {{{{ animation:none !important; }}}} }}}}
         </style>
         <div class="welcome-screen">
           <div class="welcome-content">
+            {welcome_logo_html}
             <div class="welcome-spark">✦</div>
             <div class="welcome-kicker">TimesPro · Business Intelligence</div>
             <h1 class="welcome-title">Program Performance<br>Analysis Agent</h1>
@@ -4931,7 +4991,7 @@ if not st.session_state.welcome_intro_complete:
     )
     _, enter_col, _ = st.columns([1, 1.2, 1])
     with enter_col:
-        if st.button("Enter Dashboard  →", type="primary", use_container_width=True, key="enter_welcome_dashboard"):
+        if st.button("Enter Dashboard  →", type="secondary", use_container_width=True, key="enter_welcome_dashboard"):
             st.session_state.welcome_intro_complete = True
             st.rerun()
     st.stop()
