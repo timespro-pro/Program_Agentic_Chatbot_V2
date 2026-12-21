@@ -6593,6 +6593,140 @@ else:
         st.error(f"Unable to load or render Category Analysis: {exc}")
 
 
+
+# =========================================================
+# APP-WIDE APPLE-INSPIRED LIQUID GLASS FINISH
+# Visual-only layer: preserves Streamlit widgets and app logic.
+# =========================================================
+st.html(
+    """
+    <style>
+    :root {
+      --tp-glass-line: rgba(225, 239, 255, .30);
+      --tp-glass-top: rgba(255, 255, 255, .18);
+      --tp-glass-mid: rgba(111, 151, 224, .105);
+      --tp-glass-shadow: 0 18px 48px rgba(2, 10, 40, .20);
+    }
+
+    /* A fine reflective edge and soft translucent material for the
+       actual dashboard surfaces, without placing effects over content. */
+    [data-testid="stAppViewContainer"] .metric-card,
+    [data-testid="stAppViewContainer"] .performance-panel,
+    [data-testid="stAppViewContainer"] .ai-section,
+    [data-testid="stAppViewContainer"] .chat-shell,
+    [data-testid="stAppViewContainer"] [data-testid="stExpander"],
+    [data-testid="stAppViewContainer"] [data-testid="stDataFrame"],
+    [data-testid="stAppViewContainer"] [data-testid="stTable"] {
+      border: 1px solid var(--tp-glass-line) !important;
+      background: linear-gradient(145deg, var(--tp-glass-top), var(--tp-glass-mid) 58%, rgba(255,255,255,.055)) !important;
+      backdrop-filter: blur(26px) saturate(165%) !important;
+      -webkit-backdrop-filter: blur(26px) saturate(165%) !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.28),
+                  inset 0 -1px 0 rgba(255,255,255,.045),
+                  var(--tp-glass-shadow) !important;
+    }
+
+    [data-testid="stAppViewContainer"] .metric-card,
+    [data-testid="stAppViewContainer"] .performance-panel,
+    [data-testid="stAppViewContainer"] .ai-section {
+      border-radius: 22px !important;
+      overflow: hidden;
+    }
+
+    /* Liquid-glass pill controls. */
+    div[data-testid="stSelectbox"] [data-baseweb="select"],
+    div[data-testid="stMultiSelect"] [data-baseweb="select"],
+    div[data-testid="stDateInput"] input,
+    div[data-testid="stTextInput"] input,
+    div[data-testid="stNumberInput"] input,
+    div[data-testid="stTextArea"] textarea {
+      border: 1px solid rgba(225,239,255,.34) !important;
+      border-radius: 16px !important;
+      background: linear-gradient(135deg, rgba(255,255,255,.17), rgba(90,130,205,.10)) !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 8px 24px rgba(0,8,35,.12) !important;
+      backdrop-filter: blur(22px) saturate(155%) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(155%) !important;
+    }
+
+    div[data-testid="stButton"] > button,
+    div[data-testid="stDownloadButton"] > button,
+    div[data-testid="stFormSubmitButton"] > button {
+      position: relative !important;
+      overflow: hidden !important;
+      border-radius: 999px !important;
+      border: 1px solid rgba(230,242,255,.46) !important;
+      background: linear-gradient(135deg, rgba(255,255,255,.25), rgba(104,151,230,.28) 48%, rgba(126,101,215,.24)) !important;
+      color: inherit !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.42),
+                  inset 0 -1px 0 rgba(255,255,255,.08),
+                  0 10px 28px rgba(0,12,48,.18) !important;
+      backdrop-filter: blur(20px) saturate(170%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(170%) !important;
+      transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease !important;
+    }
+    div[data-testid="stButton"] > button::before,
+    div[data-testid="stDownloadButton"] > button::before,
+    div[data-testid="stFormSubmitButton"] > button::before {
+      content: ""; position: absolute; pointer-events: none;
+      left: 8%; right: 8%; top: 1px; height: 44%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255,255,255,.25), transparent);
+      opacity: .8;
+    }
+    div[data-testid="stButton"] > button:hover,
+    div[data-testid="stDownloadButton"] > button:hover,
+    div[data-testid="stFormSubmitButton"] > button:hover {
+      transform: translateY(-2px) !important;
+      border-color: rgba(235,246,255,.72) !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.48), 0 14px 34px rgba(18,45,110,.24) !important;
+    }
+    div[data-testid="stButton"] > button:active,
+    div[data-testid="stDownloadButton"] > button:active { transform: scale(.985) !important; }
+
+    /* Tabs become softly illuminated glass segments. */
+    [data-testid="stTabs"] [data-baseweb="tab-list"] {
+      gap: 7px !important; padding: 5px !important;
+      border: 1px solid rgba(220,238,255,.20) !important;
+      border-radius: 999px !important;
+      background: rgba(100,135,200,.10) !important;
+      backdrop-filter: blur(18px) saturate(150%) !important;
+      -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+    }
+    [data-testid="stTabs"] button[role="tab"] {
+      border-radius: 999px !important;
+      border: 1px solid transparent !important;
+      transition: background .2s ease, border-color .2s ease !important;
+    }
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+      background: linear-gradient(135deg, rgba(255,255,255,.25), rgba(95,145,225,.20)) !important;
+      border-color: rgba(230,242,255,.34) !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 5px 16px rgba(0,10,45,.12) !important;
+    }
+
+    /* Chat input and popovers share the same glass material. */
+    [data-testid="stChatInput"] > div,
+    [data-testid="stChatInput"] textarea,
+    [data-baseweb="popover"] {
+      border-radius: 20px !important;
+      border-color: rgba(225,239,255,.34) !important;
+      background-color: rgba(35,57,105,.68) !important;
+      backdrop-filter: blur(26px) saturate(165%) !important;
+      -webkit-backdrop-filter: blur(26px) saturate(165%) !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 16px 42px rgba(0,8,35,.22) !important;
+    }
+
+    /* Tables keep their data contrast; only the outer frame is glass. */
+    [data-testid="stDataFrame"] { border-radius: 18px !important; overflow: hidden !important; }
+    [data-testid="stDataFrame"] iframe { border-radius: 16px !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      div[data-testid="stButton"] > button, [data-testid="stTabs"] button[role="tab"] { transition: none !important; }
+    }
+    </style>
+    """
+)
+
+
 # =========================================================
 # APP-WIDE CHAT — AVAILABLE ON EVERY ANALYSIS PAGE
 # =========================================================
