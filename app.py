@@ -5235,7 +5235,7 @@ selected_source_filter = "All"
 
 selected_page = st.radio(
     "Choose analysis page",
-    ["Program Analysis", "Category Analysis"],
+    ["Program Analysis", "Category Analysis", "How It Works"],
     horizontal=True,
     key="main_analysis_page",
     label_visibility="collapsed",
@@ -6449,6 +6449,110 @@ if selected_page == "Program Analysis":
         ),
     )
 
+
+elif selected_page == "How It Works":
+    # =========================================================
+    # HOW IT WORKS — EXPLAINER PAGE
+    # =========================================================
+    render_html("""
+    <style>
+      .how-hero{padding:28px 30px;border:1px solid rgba(125,165,255,.35);border-radius:22px;background:linear-gradient(120deg,rgba(15,39,105,.94),rgba(20,27,83,.94));box-shadow:0 16px 50px rgba(0,0,0,.18);margin:8px 0 22px}
+      .how-kicker{font-size:12px;letter-spacing:2px;font-weight:800;color:#8fbaff;text-transform:uppercase}
+      .how-hero h1{font-size:30px;line-height:1.15;margin:10px 0;color:#f7f9ff}
+      .how-hero p{font-size:16px;color:#d1dcff;margin:0;max-width:900px}
+      .how-section{margin:26px 0 12px;color:#f4f7ff;font-size:22px;font-weight:800}
+      .how-sub{color:#b9caff;margin:-4px 0 16px;font-size:14px}
+      .how-flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:stretch;margin:14px 0 18px}
+      .how-node{position:relative;padding:17px 14px;border:1px solid rgba(151,184,255,.32);border-radius:15px;background:linear-gradient(145deg,rgba(29,62,139,.72),rgba(13,31,86,.86));min-height:138px}
+      .how-node .num{display:inline-flex;width:27px;height:27px;align-items:center;justify-content:center;border-radius:50%;background:rgba(89,145,255,.22);color:#b9d2ff;font-weight:800;font-size:12px;margin-bottom:9px}
+      .how-node b{display:block;color:#fff;font-size:15px;margin-bottom:7px}
+      .how-node span{display:block;color:#c4d2f7;font-size:12px;line-height:1.5}
+      .how-node:not(:last-child):after{content:'→';position:absolute;right:-12px;top:48%;z-index:2;color:#82b5ff;font-size:20px;font-weight:800}
+      .how-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:14px 0}
+      .how-card{padding:18px;border:1px solid rgba(151,184,255,.27);border-radius:15px;background:rgba(10,28,82,.72)}
+      .how-card h3{font-size:16px;color:#fff;margin:0 0 8px}
+      .how-card p,.how-card li{font-size:13px;line-height:1.55;color:#cbd7fa}
+      .how-card ul{padding-left:18px;margin:8px 0 0}
+      .how-pill{display:inline-block;padding:4px 9px;border:1px solid rgba(132,177,255,.35);border-radius:999px;color:#a9caff;font-size:11px;font-weight:700;margin-bottom:9px}
+      .how-note{padding:14px 17px;border-left:3px solid #65a2ff;border-radius:9px;background:rgba(30,68,145,.3);color:#d6e2ff;font-size:13px;line-height:1.55;margin:14px 0}
+      .how-formula{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#eaf1ff;background:rgba(4,15,49,.55);border:1px solid rgba(132,177,255,.2);padding:9px 11px;border-radius:9px;font-size:12px;margin:7px 0;overflow-wrap:anywhere}
+      @media(max-width:900px){.how-flow{grid-template-columns:1fr 1fr}.how-node:not(:last-child):after{display:none}.how-grid{grid-template-columns:1fr}}
+      @media(max-width:560px){.how-flow{grid-template-columns:1fr}.how-hero h1{font-size:24px}}
+    </style>
+    <div class="how-hero">
+      <div class="how-kicker">TimesPro · Business Intelligence</div>
+      <h1>How the Analysis Agent Works</h1>
+      <p>A plain-language guide to how data is prepared, performance is measured, AI insights are generated, and Optimal Launch Metrics builds the next-batch plan.</p>
+    </div>
+    """)
+
+    st.markdown("### 1. End-to-end analysis flow")
+    st.caption("The same evidence pipeline supports the generated program diagnosis and its supporting analysis sections.")
+    render_html("""
+    <div class="how-flow">
+      <div class="how-node"><div class="num">01</div><b>Load source data</b><span>Read program, batch, category, plan, spend and source records from the data files.</span></div>
+      <div class="how-node"><div class="num">02</div><b>Prepare & validate</b><span>Normalize column names, dates and numeric fields; check required fields and preserve missing values.</span></div>
+      <div class="how-node"><div class="num">03</div><b>Calculate metrics</b><span>Aggregate volumes, calculate funnel rates, GSV, spend, CPL, CAC and plan attainment.</span></div>
+      <div class="how-node"><div class="num">04</div><b>Compare evidence</b><span>Compare historical batches, source groups, funnel stages and available plan benchmarks.</span></div>
+      <div class="how-node"><div class="num">05</div><b>Generate diagnosis</b><span>Pass structured evidence to the AI to explain what changed, why it matters and what to do next.</span></div>
+    </div>
+    <div class="how-note"><b>Important:</b> The AI is expected to interpret calculated evidence, not invent missing numbers. Where data is unavailable or a denominator is zero, the metric should be shown as unavailable rather than treated as zero.</div>
+    """)
+
+    st.markdown("### 2. What goes into the program diagnosis")
+    st.caption("The executive summary should consider the full program picture, not just the currently selected Plan vs Actual source view.")
+    render_html("""
+    <div class="how-grid">
+      <div class="how-card"><span class="how-pill">PLAN DELIVERY</span><h3>Plan vs Actual</h3><p>Checks whether leads, applications, enrollments, spend and GSV are above or below their recorded plan.</p><div class="how-formula">Plan attainment = Actual ÷ Planned × 100</div></div>
+      <div class="how-card"><span class="how-pill">CHANNEL QUALITY</span><h3>Paid vs Non-Paid</h3><p>Paid includes Google, Facebook, LinkedIn and Affiliate. All remaining source values are grouped as Non-Paid.</p><p>Compares each group's lead share, enrollment share and L2E to reveal whether lead volume is converting efficiently.</p></div>
+      <div class="how-card"><span class="how-pill">HISTORICAL CONTEXT</span><h3>Batch comparison</h3><p>Compares the selected batch with selected historical batches across volume, conversion, GSV, spend and unit economics.</p></div>
+      <div class="how-card"><span class="how-pill">FUNNEL DIAGNOSTICS</span><h3>Conversion stages</h3><p>Identifies where prospects are dropping between lead, warm lead, application and enrollment.</p><div class="how-formula">L2E = Enrollments ÷ Leads × 100</div></div>
+      <div class="how-card"><span class="how-pill">COST & VALUE</span><h3>Acquisition efficiency</h3><p>Uses CPL and CAC alongside spend and GSV to distinguish high volume from commercially efficient growth.</p><div class="how-formula">CPL = Spend ÷ Leads · CAC = Spend ÷ Enrollments</div></div>
+      <div class="how-card"><span class="how-pill">SOURCE DIAGNOSIS</span><h3>Channel-level issues</h3><p>Highlights sources with high lead share but low enrollment contribution, weak funnel stages or a large benchmark gap.</p></div>
+    </div>
+    <div class="how-note"><b>Executive summary rule:</b> The overall diagnosis should use All-source results plus Paid/Non-Paid and historical evidence. The All / Paid / Non-Paid dropdown changes only the Plan vs Actual section; it should not change the full-program executive verdict.</div>
+    """)
+
+    st.markdown("### 3. Optimal Launch Metrics — how the next-batch plan is built")
+    st.caption("Optimal Launch Metrics combines the selected program's current baseline with business-wide historical learning and peer benchmarks.")
+    render_html("""
+    <div class="how-flow">
+      <div class="how-node"><div class="num">01</div><b>Consolidate batches</b><span>Category Analysis data is consolidated to one record per program_code to create the business-wide learning table.</span></div>
+      <div class="how-node"><div class="num">02</div><b>Score performance</b><span>Historical batches are ranked using enrollments, L2E, GSV, CAC and lead volume with adjustable weights.</span></div>
+      <div class="how-node"><div class="num">03</div><b>Learn target metrics</b><span>Random Forest models estimate funnel and unit-economics targets when enough reliable records exist.</span></div>
+      <div class="how-node"><div class="num">04</div><b>Build peer targets</b><span>Category, vertical and overall-business benchmarks provide a fallback or blend with model predictions.</span></div>
+      <div class="how-node"><div class="num">05</div><b>Forecast 3 years</b><span>Targets converge gradually from the selected batch baseline into annual and monthly operating plans.</span></div>
+    </div>
+    <div class="how-grid">
+      <div class="how-card"><span class="how-pill">PERFORMANCE SCORE</span><h3>Weighted ranking</h3><ul><li>Enrollments: 25%</li><li>L2E conversion: 25%</li><li>GSV: 20%</li><li>CAC efficiency: 15% (lower is better)</li><li>Lead volume: 15%</li></ul><p>Each measure is converted to a percentile rank. Available weights are normalized if a metric is missing.</p></div>
+      <div class="how-card"><span class="how-pill">MODEL TRAINING</span><h3>Random Forest</h3><p>Uses consolidated business batches, normally screened at 500+ leads. It prefers Best/Medium cohorts and falls back to the reliable population when the preferred sample is too small.</p><p>Separate models estimate funnel rates, GSV per enrollment and cost metrics when target-specific sample requirements are met.</p></div>
+      <div class="how-card"><span class="how-pill">PEER BENCHMARK</span><h3>Comparable programs</h3><p>Benchmarks use same vertical + category peers first, then vertical peers and overall business. Sources are included only when minimum sample sizes are met; available weights are renormalized.</p><p>Model and peer estimates are blended when both are available; otherwise the available source is used.</p></div>
+    </div>
+    <div class="how-grid">
+      <div class="how-card"><span class="how-pill">FORECAST LOGIC</span><h3>Gradual target convergence</h3><p>The current batch is the baseline. Targets close part of the gap over three years rather than assuming instant achievement.</p><div class="how-formula">Forecast rate = Current rate + (Target − Current rate) × convergence</div><p>Convergence assumptions: Year 1 = 30%, Year 2 = 55%, Year 3 = 75%.</p></div>
+      <div class="how-card"><span class="how-pill">LEAD GROWTH</span><h3>Historical + market signal</h3><p>Historical sibling-batch growth is the base. Optional India market intelligence can adjust the lead-growth assumption only; it does not retrain the model or change peer selection.</p><div class="how-formula">Adjusted growth = Historical growth × (1 − w) + Market growth × w</div></div>
+      <div class="how-card"><span class="how-pill">OPERATING OUTPUT</span><h3>Annual and monthly plan</h3><p>Forecast leads, warm leads, applications, enrollments, GSV and spend. Annual totals are divided by 12 for monthly pacing targets; this is a planning guide, not a seasonality model.</p></div>
+    </div>
+    <div class="how-note"><b>How to interpret it:</b> Optimal Launch Metrics is a model-assisted planning scenario, not a guaranteed forecast or a causal model. Its reliability depends on source data quality, sample size and the comparability of historical batches.</div>
+    """)
+
+    st.markdown("### 4. Category Analysis — what it evaluates")
+    render_html("""
+    <div class="how-grid">
+      <div class="how-card"><h3>Category mix</h3><p>Shows how program batches or performance volume are distributed across categories and verticals.</p></div>
+      <div class="how-card"><h3>Funnel by category</h3><p>Recalculates leads, warm leads, applications, enrollments and conversion rates for the selected category.</p></div>
+      <div class="how-card"><h3>Good vs weak batches</h3><p>Uses eligible batches with at least 30 leads and valid L2E. Eligible batches are ranked by L2E; the top and bottom quartiles are compared, with the middle group kept separate.</p></div>
+    </div>
+    """)
+
+    st.markdown("### 5. How to read the outputs")
+    render_html("""
+    <div class="how-grid">
+      <div class="how-card"><h3>Percentage (%)</h3><p>A relative rate or share, such as L2E or plan attainment.</p></div>
+      <div class="how-card"><h3>Percentage points (pp)</h3><p>The arithmetic difference between two percentages. Example: 1.50% − 1.20% = +0.30pp.</p></div>
+      <div class="how-card"><h3>N/A</h3><p>The value is missing, unavailable or cannot be calculated safely. It is not automatically interpreted as zero.</p></div>
+    </div>
+    """)
 
 else:
     from category_analysis import render_category_analysis
