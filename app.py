@@ -5171,30 +5171,51 @@ with header_left:
 
 with header_right:
 
-    toggle_label = (
-        "☾   Dark"
-        if st.session_state.dark_mode
-        else "☀   Light"
-    )
+    help_col, theme_col = st.columns([1.35, 1], vertical_alignment="center")
 
+    with help_col:
+        # Compact, gently breathing shortcut to the explainer page.
+        st.markdown(
+            """
+            <style>
+            @keyframes howHelpBreath {
+                0%, 100% { opacity: .62; transform: translateY(0) scale(1); }
+                50% { opacity: 1; transform: translateY(-1px) scale(1.035); }
+            }
+            div.st-key-header_how_it_works button {
+                background: transparent !important; border: 0 !important;
+                color: rgba(226,235,255,.86) !important; padding: 5px 2px !important;
+                font-size: 13px !important; font-weight: 600 !important;
+                white-space: nowrap !important; box-shadow: none !important;
+                animation: howHelpBreath 2.8s ease-in-out infinite;
+            }
+            div.st-key-header_how_it_works button:hover {
+                color: #ffffff !important; background: rgba(255,255,255,.06) !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("ⓘ  How it works", key="header_how_it_works", help="See how the analysis engine works", use_container_width=True):
+            st.session_state["main_analysis_page"] = "How It Works"
+            st.rerun()
 
-    theme_switch = st.toggle(
-        toggle_label,
-        value=st.session_state.dark_mode,
-        key="theme_switch",
-    )
-
-
-    if (
-        theme_switch
-        != st.session_state.dark_mode
-    ):
-
-        st.session_state.dark_mode = (
-            theme_switch
+    with theme_col:
+        toggle_label = (
+            "☾   Dark"
+            if st.session_state.dark_mode
+            else "☀   Light"
         )
 
-        st.rerun()
+        theme_switch = st.toggle(
+            toggle_label,
+            value=st.session_state.dark_mode,
+            key="theme_switch",
+        )
+
+        if theme_switch != st.session_state.dark_mode:
+            st.session_state.dark_mode = theme_switch
+            st.rerun()
 
 
 # =========================================================
