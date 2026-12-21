@@ -75,10 +75,42 @@ if "source_popup_new_batch" not in st.session_state:
 
 
 # =========================================================
-# APP PATHS (NO BACKGROUND IMAGE)
+# BACKGROUND IMAGE LOADER
 # =========================================================
+# Keep these two PNG files in the same folder as app.py
+# (or inside an assets/ folder) when deploying.
+# The exact supplied images are used as the UI background.
 
 APP_DIR = Path(__file__).resolve().parent
+
+
+def _load_background_data_uri(filename):
+    candidates = [
+        APP_DIR / filename,
+        APP_DIR / "assets" / filename,
+    ]
+
+    for image_path in candidates:
+        try:
+            if image_path.exists():
+                encoded = base64.b64encode(
+                    image_path.read_bytes()
+                ).decode("utf-8")
+
+                return f"data:image/png;base64,{encoded}"
+        except Exception:
+            continue
+
+    return None
+
+
+LIGHT_BACKGROUND_IMAGE = _load_background_data_uri(
+    "light_mode_background.png"
+)
+
+DARK_BACKGROUND_IMAGE = _load_background_data_uri(
+    "dark_mode_background.png"
+)
 
 # =========================================================
 # THEME
@@ -89,7 +121,10 @@ if st.session_state.dark_mode:
     TEXT = "#F7F9FF"
     TEXT_SECONDARY = "#B4C6ED"
 
-    PAGE_BACKGROUND = """
+    PAGE_BACKGROUND = (
+        f'url("{DARK_BACKGROUND_IMAGE}") center center / cover no-repeat fixed'
+        if DARK_BACKGROUND_IMAGE
+        else """
         radial-gradient(
             ellipse 75% 72% at 50% 48%,
             #0D2B73 0%,
@@ -97,7 +132,8 @@ if st.session_state.dark_mode:
             #061845 70%,
             #061331 100%
         )
-    """
+        """
+    )
 
     CARD_BACKGROUND = "rgba(23, 48, 105, 0.42)"
     CARD_BORDER = "rgba(161, 187, 238, 0.32)"
@@ -120,13 +156,17 @@ else:
     TEXT = "#09255D"
     TEXT_SECONDARY = "#526A98"
 
-    PAGE_BACKGROUND = """
+    PAGE_BACKGROUND = (
+        f'url("{LIGHT_BACKGROUND_IMAGE}") center center / cover no-repeat fixed'
+        if LIGHT_BACKGROUND_IMAGE
+        else """
         radial-gradient(
             ellipse 31% 29% at 7% 100%,
             rgba(48, 91, 207, 0.96) 0%,
             rgba(48, 91, 207, 0.68) 42%,
             rgba(48, 91, 207, 0.00) 78%
         ),
+
         linear-gradient(
             153deg,
             transparent 0%,
@@ -134,6 +174,7 @@ else:
             rgba(205, 185, 212, 0.86) 60%,
             rgba(205, 185, 212, 0.86) 100%
         ),
+
         linear-gradient(
             45deg,
             transparent 0%,
@@ -141,14 +182,17 @@ else:
             rgba(226, 55, 82, 0.95) 83%,
             rgba(226, 55, 82, 0.95) 100%
         ),
+
         radial-gradient(
             ellipse 58% 42% at 46% 3%,
             rgba(194, 204, 225, 0.92) 0%,
             rgba(219, 225, 239, 0.72) 55%,
             rgba(255, 255, 255, 0) 100%
         ),
+
         #FFFFFF
-    """
+        """
+    )
 
     CARD_BACKGROUND = "rgba(255, 255, 255, 0.58)"
     CARD_BORDER = "rgba(90, 119, 180, 0.32)"
@@ -5197,124 +5241,6 @@ selected_page = st.radio(
     label_visibility="collapsed",
 )
 
-# Unified Apple-inspired Liquid Glass visual system.
-# Older page-specific beams, orbit rings, particles and ribbon layers are removed.
-render_html(
-    """
-    <style>
-    /* Ambient liquid colour: slow, abstract gradient fields behind the UI. */
-    [data-testid="stApp"], html, body {
-        background: #071329 !important;
-    }
-    [data-testid="stAppViewContainer"] {
-        position: relative; isolation: isolate;
-        background: transparent !important;
-    }
-    [data-testid="stAppViewContainer"]::before {
-        content: ""; position: fixed; inset: -18%; z-index: -1; pointer-events: none;
-        background:
-          radial-gradient(ellipse at 16% 22%, rgba(42,119,255,.25), transparent 34%),
-          radial-gradient(ellipse at 82% 28%, rgba(119,82,231,.22), transparent 35%),
-          radial-gradient(ellipse at 58% 88%, rgba(26,157,208,.16), transparent 38%),
-          linear-gradient(145deg, #071329 0%, #0a1733 48%, #10152f 100%);
-        filter: saturate(112%);
-        animation: liquidAmbient 34s ease-in-out infinite alternate;
-    }
-    [data-testid="stAppViewContainer"]::after {
-        content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-        background: radial-gradient(ellipse at center, transparent 35%, rgba(1,7,22,.30) 100%);
-    }
-    @keyframes liquidAmbient {
-        0% { transform: translate3d(-1.5%, -1%, 0) scale(1); }
-        50% { transform: translate3d(1%, 1.2%, 0) scale(1.035); }
-        100% { transform: translate3d(2%, -1.5%, 0) scale(1.02); }
-    }
-
-    /* Shared glass material */
-    .metric-card, .performance-panel, .ai-section, .objective-card,
-    .source-card, .analysis-card, .chat-card, [data-testid="stExpander"],
-    [data-testid="stDataFrame"], [data-testid="stTable"] {
-        background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.045)) !important;
-        border: 1px solid rgba(205,225,255,.19) !important;
-        border-radius: 22px !important;
-        backdrop-filter: blur(26px) saturate(155%) !important;
-        -webkit-backdrop-filter: blur(26px) saturate(155%) !important;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.16),
-                    inset 0 -1px 0 rgba(255,255,255,.035),
-                    0 18px 48px rgba(0,0,0,.20) !important;
-    }
-    .metric-card, .performance-panel, .ai-section, .objective-card {
-        position: relative; overflow: hidden;
-    }
-    .metric-card::after, .performance-panel::after, .ai-section::after, .objective-card::after {
-        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-        background: linear-gradient(118deg, rgba(255,255,255,.10), transparent 32%, transparent 72%, rgba(150,190,255,.035));
-    }
-    .metric-card:hover, .performance-panel:hover, .ai-section:hover, .objective-card:hover {
-        border-color: rgba(190,218,255,.30) !important;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 22px 54px rgba(0,0,0,.25) !important;
-    }
-
-    /* Streamlit inputs and selection controls */
-    div[data-baseweb="select"] > div,
-    div[data-testid="stTextInput"] input, div[data-testid="stNumberInput"] input,
-    div[data-testid="stTextArea"] textarea, div[data-testid="stDateInput"] input,
-    div[data-testid="stMultiSelect"] [data-baseweb="select"] > div {
-        background: rgba(190,210,255,.085) !important;
-        color: inherit !important; border: 1px solid rgba(205,225,255,.20) !important;
-        border-radius: 14px !important;
-        backdrop-filter: blur(18px) saturate(145%) !important;
-        -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.10) !important;
-    }
-    div[data-baseweb="select"] > div:hover,
-    div[data-testid="stTextInput"] input:focus, div[data-testid="stTextArea"] textarea:focus {
-        border-color: rgba(135,185,255,.52) !important;
-        box-shadow: 0 0 0 3px rgba(73,139,255,.12), inset 0 1px 0 rgba(255,255,255,.12) !important;
-    }
-    [data-testid="stPopover"] button, [data-testid="stDownloadButton"] button,
-    div[data-testid="stButton"] button {
-        border: 1px solid rgba(215,230,255,.24) !important;
-        border-radius: 999px !important;
-        background: linear-gradient(145deg, rgba(225,239,255,.19), rgba(115,153,220,.10)) !important;
-        color: inherit !important;
-        backdrop-filter: blur(20px) saturate(160%) !important;
-        -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 22px rgba(0,0,0,.14) !important;
-        transition: transform .2s ease, background .2s ease, border-color .2s ease !important;
-    }
-    div[data-testid="stButton"] button:hover, [data-testid="stDownloadButton"] button:hover {
-        transform: translateY(-1px); border-color: rgba(190,220,255,.48) !important;
-        background: linear-gradient(145deg, rgba(225,239,255,.25), rgba(115,153,220,.15)) !important;
-    }
-
-    /* Navigation pills */
-    div[role="radiogroup"] {
-        display: inline-flex; gap: 5px; padding: 5px !important;
-        border: 1px solid rgba(205,225,255,.16); border-radius: 999px;
-        background: rgba(170,195,240,.07); backdrop-filter: blur(22px) saturate(150%);
-    }
-    div[role="radiogroup"] label {
-        border-radius: 999px !important; padding: 5px 13px !important;
-    }
-
-    /* Tables: soft glass headers and restrained separators */
-    [data-testid="stDataFrame"] [role="columnheader"],
-    [data-testid="stTable"] thead th {
-        background: rgba(125,165,235,.16) !important;
-        border-bottom: 1px solid rgba(205,225,255,.18) !important;
-    }
-    [data-testid="stDataFrame"] [role="gridcell"],
-    [data-testid="stTable"] tbody td {
-        border-color: rgba(205,225,255,.09) !important;
-    }
-    @media (prefers-reduced-motion: reduce) {
-        [data-testid="stAppViewContainer"]::before { animation: none !important; }
-    }
-    </style>
-    """
-)
-
 if selected_page == "Program Analysis":
 
     # =========================================================
@@ -6549,140 +6475,6 @@ else:
         render_category_analysis(st, category_raw_df)
     except Exception as exc:
         st.error(f"Unable to load or render Category Analysis: {exc}")
-
-
-
-# =========================================================
-# APP-WIDE APPLE-INSPIRED LIQUID GLASS FINISH
-# Visual-only layer: preserves Streamlit widgets and app logic.
-# =========================================================
-st.html(
-    """
-    <style>
-    :root {
-      --tp-glass-line: rgba(225, 239, 255, .30);
-      --tp-glass-top: rgba(255, 255, 255, .18);
-      --tp-glass-mid: rgba(111, 151, 224, .105);
-      --tp-glass-shadow: 0 18px 48px rgba(2, 10, 40, .20);
-    }
-
-    /* A fine reflective edge and soft translucent material for the
-       actual dashboard surfaces, without placing effects over content. */
-    [data-testid="stAppViewContainer"] .metric-card,
-    [data-testid="stAppViewContainer"] .performance-panel,
-    [data-testid="stAppViewContainer"] .ai-section,
-    [data-testid="stAppViewContainer"] .chat-shell,
-    [data-testid="stAppViewContainer"] [data-testid="stExpander"],
-    [data-testid="stAppViewContainer"] [data-testid="stDataFrame"],
-    [data-testid="stAppViewContainer"] [data-testid="stTable"] {
-      border: 1px solid var(--tp-glass-line) !important;
-      background: linear-gradient(145deg, var(--tp-glass-top), var(--tp-glass-mid) 58%, rgba(255,255,255,.055)) !important;
-      backdrop-filter: blur(26px) saturate(165%) !important;
-      -webkit-backdrop-filter: blur(26px) saturate(165%) !important;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.28),
-                  inset 0 -1px 0 rgba(255,255,255,.045),
-                  var(--tp-glass-shadow) !important;
-    }
-
-    [data-testid="stAppViewContainer"] .metric-card,
-    [data-testid="stAppViewContainer"] .performance-panel,
-    [data-testid="stAppViewContainer"] .ai-section {
-      border-radius: 22px !important;
-      overflow: hidden;
-    }
-
-    /* Liquid-glass pill controls. */
-    div[data-testid="stSelectbox"] [data-baseweb="select"],
-    div[data-testid="stMultiSelect"] [data-baseweb="select"],
-    div[data-testid="stDateInput"] input,
-    div[data-testid="stTextInput"] input,
-    div[data-testid="stNumberInput"] input,
-    div[data-testid="stTextArea"] textarea {
-      border: 1px solid rgba(225,239,255,.34) !important;
-      border-radius: 16px !important;
-      background: linear-gradient(135deg, rgba(255,255,255,.17), rgba(90,130,205,.10)) !important;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 8px 24px rgba(0,8,35,.12) !important;
-      backdrop-filter: blur(22px) saturate(155%) !important;
-      -webkit-backdrop-filter: blur(22px) saturate(155%) !important;
-    }
-
-    div[data-testid="stButton"] > button,
-    div[data-testid="stDownloadButton"] > button,
-    div[data-testid="stFormSubmitButton"] > button {
-      position: relative !important;
-      overflow: hidden !important;
-      border-radius: 999px !important;
-      border: 1px solid rgba(230,242,255,.46) !important;
-      background: linear-gradient(135deg, rgba(255,255,255,.25), rgba(104,151,230,.28) 48%, rgba(126,101,215,.24)) !important;
-      color: inherit !important;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.42),
-                  inset 0 -1px 0 rgba(255,255,255,.08),
-                  0 10px 28px rgba(0,12,48,.18) !important;
-      backdrop-filter: blur(20px) saturate(170%) !important;
-      -webkit-backdrop-filter: blur(20px) saturate(170%) !important;
-      transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease !important;
-    }
-    div[data-testid="stButton"] > button::before,
-    div[data-testid="stDownloadButton"] > button::before,
-    div[data-testid="stFormSubmitButton"] > button::before {
-      content: ""; position: absolute; pointer-events: none;
-      left: 8%; right: 8%; top: 1px; height: 44%;
-      border-radius: 999px;
-      background: linear-gradient(180deg, rgba(255,255,255,.25), transparent);
-      opacity: .8;
-    }
-    div[data-testid="stButton"] > button:hover,
-    div[data-testid="stDownloadButton"] > button:hover,
-    div[data-testid="stFormSubmitButton"] > button:hover {
-      transform: translateY(-2px) !important;
-      border-color: rgba(235,246,255,.72) !important;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.48), 0 14px 34px rgba(18,45,110,.24) !important;
-    }
-    div[data-testid="stButton"] > button:active,
-    div[data-testid="stDownloadButton"] > button:active { transform: scale(.985) !important; }
-
-    /* Tabs become softly illuminated glass segments. */
-    [data-testid="stTabs"] [data-baseweb="tab-list"] {
-      gap: 7px !important; padding: 5px !important;
-      border: 1px solid rgba(220,238,255,.20) !important;
-      border-radius: 999px !important;
-      background: rgba(100,135,200,.10) !important;
-      backdrop-filter: blur(18px) saturate(150%) !important;
-      -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
-    }
-    [data-testid="stTabs"] button[role="tab"] {
-      border-radius: 999px !important;
-      border: 1px solid transparent !important;
-      transition: background .2s ease, border-color .2s ease !important;
-    }
-    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-      background: linear-gradient(135deg, rgba(255,255,255,.25), rgba(95,145,225,.20)) !important;
-      border-color: rgba(230,242,255,.34) !important;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 5px 16px rgba(0,10,45,.12) !important;
-    }
-
-    /* Chat input and popovers share the same glass material. */
-    [data-testid="stChatInput"] > div,
-    [data-testid="stChatInput"] textarea,
-    [data-baseweb="popover"] {
-      border-radius: 20px !important;
-      border-color: rgba(225,239,255,.34) !important;
-      background-color: rgba(35,57,105,.68) !important;
-      backdrop-filter: blur(26px) saturate(165%) !important;
-      -webkit-backdrop-filter: blur(26px) saturate(165%) !important;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 16px 42px rgba(0,8,35,.22) !important;
-    }
-
-    /* Tables keep their data contrast; only the outer frame is glass. */
-    [data-testid="stDataFrame"] { border-radius: 18px !important; overflow: hidden !important; }
-    [data-testid="stDataFrame"] iframe { border-radius: 16px !important; }
-
-    @media (prefers-reduced-motion: reduce) {
-      div[data-testid="stButton"] > button, [data-testid="stTabs"] button[role="tab"] { transition: none !important; }
-    }
-    </style>
-    """
-)
 
 
 # =========================================================
