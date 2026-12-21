@@ -5197,7 +5197,7 @@ with header_right:
             unsafe_allow_html=True,
         )
         if st.button("ⓘ  How it works", key="header_how_it_works", help="See how the analysis engine works", use_container_width=True):
-            st.session_state["main_analysis_page"] = "How It Works"
+            st.session_state["show_how_it_works"] = True
             st.rerun()
 
     with theme_col:
@@ -5254,13 +5254,21 @@ selected_source_filter = "All"
 # PAGE NAVIGATION
 # =========================================================
 
+# Keep the main navigation focused on the two analysis workspaces.
+# The explainer is opened only through the compact header shortcut.
+_allowed_analysis_pages = ["Program Analysis", "Category Analysis"]
+if st.session_state.get("main_analysis_page") not in _allowed_analysis_pages:
+    st.session_state["main_analysis_page"] = "Program Analysis"
+
 selected_page = st.radio(
     "Choose analysis page",
-    ["Program Analysis", "Category Analysis", "How It Works"],
+    _allowed_analysis_pages,
     horizontal=True,
     key="main_analysis_page",
     label_visibility="collapsed",
 )
+if st.session_state.get("show_how_it_works", False):
+    selected_page = "How It Works"
 
 if selected_page == "Program Analysis":
 
@@ -6473,8 +6481,12 @@ if selected_page == "Program Analysis":
 
 elif selected_page == "How It Works":
     # =========================================================
-    # HOW IT WORKS — EXPLAINER PAGE
+    # HOW IT WORKS — OPENED FROM THE HEADER SHORTCUT ONLY
     # =========================================================
+    if st.button("← Back to analysis", key="back_from_how_it_works"):
+        st.session_state["show_how_it_works"] = False
+        st.rerun()
+
     render_html("""
     <style>
       .how-hero{padding:28px 30px;border:1px solid rgba(125,165,255,.35);border-radius:22px;background:linear-gradient(120deg,rgba(15,39,105,.94),rgba(20,27,83,.94));box-shadow:0 16px 50px rgba(0,0,0,.18);margin:8px 0 22px}
