@@ -4973,6 +4973,30 @@ if not st.session_state.welcome_intro_complete:
             filter: blur(7px);
             animation: welcomeLightSweep 6.8s cubic-bezier(.42,0,.25,1) infinite;
         }}
+        /* Concentric energy waves radiate continuously from the exact centre. */
+        .welcome-ripple-layer {{
+            position: absolute; inset: 0; z-index: 1; overflow: hidden;
+            pointer-events: none; display: grid; place-items: center;
+            border-radius: inherit; contain: paint;
+        }}
+        .welcome-ripple-layer span {{
+            position: absolute; left: 50%; top: 50%;
+            width: clamp(110px, 13vw, 190px); aspect-ratio: 1;
+            border-radius: 50%; transform: translate(-50%, -50%) scale(.12);
+            border: 1.5px solid rgba(133,190,255,.72);
+            box-shadow: 0 0 18px rgba(70,145,255,.20), inset 0 0 18px rgba(70,145,255,.08);
+            background: radial-gradient(circle, rgba(83,151,255,.13) 0%, rgba(83,151,255,.035) 48%, transparent 72%);
+            opacity: 0; animation: centreWave 5.2s ease-out infinite;
+        }}
+        .welcome-ripple-layer span:nth-child(2) {{ animation-delay: 1.3s; border-color: rgba(175,143,255,.68); }}
+        .welcome-ripple-layer span:nth-child(3) {{ animation-delay: 2.6s; border-color: rgba(115,194,255,.70); }}
+        .welcome-ripple-layer span:nth-child(4) {{ animation-delay: 3.9s; border-color: rgba(255,255,255,.54); }}
+        @keyframes centreWave {{
+            0% {{ transform: translate(-50%, -50%) scale(.12); opacity: 0; border-width: 2px; }}
+            9% {{ opacity: .78; }}
+            58% {{ opacity: .34; }}
+            100% {{ transform: translate(-50%, -50%) scale(5.2); opacity: 0; border-width: 1px; }}
+        }}
         .welcome-energy-orb {{
             position: absolute; z-index: 0; pointer-events: none; border-radius: 50%;
             width: 230px; height: 230px; filter: blur(38px); opacity: .34;
@@ -5035,10 +5059,11 @@ if not st.session_state.welcome_intro_complete:
             .welcome-screen {{ min-height: calc(100vh - 10rem); padding: 34px 18px; }}
             .welcome-logo {{ width: min(220px, 60vw); margin-bottom: 26px; }}
         }}
-        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-energy-sweep,.welcome-energy-orb,.welcome-line,.welcome-spark,.st-key-enter_welcome_dashboard {{{{ animation:none !important; }}}} }}}}
+        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-energy-sweep,.welcome-energy-orb,.welcome-ripple-layer span,.welcome-line,.welcome-spark,.st-key-enter_welcome_dashboard {{{{ animation:none !important; }}}} }}}}
         </style>
         <div class="welcome-screen">
           <div class="welcome-energy-sweep"></div>
+          <div class="welcome-ripple-layer"><span></span><span></span><span></span><span></span></div>
           <div class="welcome-energy-orb orb-left"></div>
           <div class="welcome-energy-orb orb-right"></div>
           <div class="welcome-content">
