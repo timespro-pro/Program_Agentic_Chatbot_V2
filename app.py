@@ -4868,6 +4868,76 @@ def render_ai_diagnosis(
 
 
 # =========================================================
+# WELCOME / TRANSITION SCREEN
+# =========================================================
+# Show once when a fresh Streamlit session opens. The dashboard is rendered
+# only after the user enters, avoiding a flash on ordinary widget reruns.
+if "welcome_intro_complete" not in st.session_state:
+    st.session_state.welcome_intro_complete = False
+
+if not st.session_state.welcome_intro_complete:
+    st.markdown(
+        """
+        <style>
+        .welcome-screen {
+            min-height: calc(100vh - 4rem);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            border-radius: 28px;
+            padding: 48px 24px;
+            color: #F7F9FF;
+            background:
+              radial-gradient(circle at 50% 42%, rgba(39,112,255,.34), transparent 34%),
+              linear-gradient(135deg, #06143D 0%, #09266D 52%, #160B4D 100%);
+            border: 1px solid rgba(170,198,255,.24);
+            box-shadow: 0 25px 80px rgba(0,0,0,.24);
+            animation: welcomeFadeIn .75s ease-out both;
+        }
+        .welcome-screen:before, .welcome-screen:after {
+            content: ""; position: absolute; width: 52vw; height: 52vw;
+            border: 1px solid rgba(160,195,255,.13); border-radius: 50%;
+            animation: orbitPulse 6s ease-in-out infinite;
+        }
+        .welcome-screen:after { width: 72vw; height: 72vw; animation-delay: -3s; }
+        .welcome-content { position: relative; z-index: 1; animation: riseIn 1s .15s both; }
+        .welcome-kicker { color: #8BB8FF; font-size: .78rem; letter-spacing: .22em; font-weight: 800; text-transform: uppercase; margin-bottom: 18px; }
+        .welcome-title { color: #fff; font-size: clamp(2rem, 5vw, 3.65rem); font-weight: 900; letter-spacing: -.045em; line-height: 1.08; margin: 0; }
+        .welcome-subtitle { color: #C8D8FF; font-size: 1.05rem; margin-top: 16px; }
+        .welcome-line { width: 150px; height: 4px; margin: 28px auto 0; border-radius: 9px; background: linear-gradient(90deg,#087BFF,#7A54E8,#FF3042); background-size: 200% 100%; animation: lineFlow 2.8s linear infinite; }
+        .welcome-spark { font-size: 2.3rem; margin-bottom: 18px; animation: sparkFloat 3s ease-in-out infinite; }
+        @keyframes welcomeFadeIn { from {opacity:0; transform:scale(.985)} to {opacity:1; transform:scale(1)} }
+        @keyframes riseIn { from {opacity:0; transform:translateY(22px)} to {opacity:1; transform:translateY(0)} }
+        @keyframes orbitPulse { 0%,100% {transform:scale(.94); opacity:.35} 50% {transform:scale(1.04); opacity:.8} }
+        @keyframes lineFlow { from {background-position:0 0} to {background-position:200% 0} }
+        @keyframes sparkFloat { 0%,100% {transform:translateY(0) rotate(-8deg)} 50% {transform:translateY(-8px) rotate(8deg)} }
+        @media (prefers-reduced-motion: reduce) { .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-line,.welcome-spark {animation:none !important;} }
+        </style>
+        <div class="welcome-screen">
+          <div class="welcome-content">
+            <div class="welcome-spark">✦</div>
+            <div class="welcome-kicker">TimesPro · Business Intelligence</div>
+            <h1 class="welcome-title">Program Performance<br>Analysis Agent</h1>
+            <div class="welcome-subtitle">Turning program data into clear business decisions</div>
+            <div class="welcome-line"></div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    _, enter_col, _ = st.columns([1, 1.2, 1])
+    with enter_col:
+        if st.button("Enter Dashboard  →", type="primary", use_container_width=True, key="enter_welcome_dashboard"):
+            st.session_state.welcome_intro_complete = True
+            st.rerun()
+    st.stop()
+
+
+# =========================================================
 # LOAD DATA
 # =========================================================
 
