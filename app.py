@@ -4957,20 +4957,20 @@ if not st.session_state.welcome_intro_complete:
             isolation: isolate;
             animation: welcomeFadeIn .75s ease-out both;
         }}
-        /* Restrained circular orbit rings: slow breathing with soft outward waves. */
+        /* Two subtle concentric rings repeatedly emerge at the centre and radiate outwards. */
         .welcome-screen:before, .welcome-screen:after {{
             content: ""; position: absolute; left: 50%; top: 50%;
-            width: 52vw; height: 52vw;
-            border: 1px solid rgba(160,195,255,.16); border-radius: 50%;
+            width: min(86vw, 1120px); height: min(86vw, 1120px);
+            border: 1.5px solid rgba(176,205,255,.34); border-radius: 50%;
             pointer-events: none; z-index: 0;
-            transform: translate(-50%, -50%);
-            animation: orbitBreath 7.5s ease-in-out infinite;
+            transform: translate(-50%, -50%) scale(.025);
+            opacity: 0;
+            box-shadow: 0 0 12px rgba(111,164,255,.08), inset 0 0 12px rgba(111,164,255,.04);
+            animation: orbitRadiate 8.5s cubic-bezier(.18,.55,.38,1) infinite;
         }}
         .welcome-screen:after {{
-            width: 72vw; height: 72vw;
-            border-color: rgba(160,195,255,.10);
-            animation: orbitWave 9s ease-in-out infinite;
-            animation-delay: -4.5s;
+            border-color: rgba(198,216,255,.25);
+            animation-delay: -4.25s;
         }}
         .welcome-content {{ position: relative; z-index: 2; animation: riseIn 1s .15s both; }}
         .welcome-logo {{
@@ -4988,13 +4988,13 @@ if not st.session_state.welcome_intro_complete:
         @keyframes welcomeFadeIn {{ from {{opacity:0; transform:scale(.985)}} to {{opacity:1; transform:scale(1)}} }}
         
         @keyframes riseIn {{ from {{opacity:0; transform:translateY(22px)}} to {{opacity:1; transform:translateY(0)}} }}
-        @keyframes orbitBreath {{
-            0%,100% {{ transform:translate(-50%, -50%) scale(.94); opacity:.30; border-color:rgba(160,195,255,.11); }}
-            50% {{ transform:translate(-50%, -50%) scale(1.035); opacity:.72; border-color:rgba(190,215,255,.26); }}
-        }}
-        @keyframes orbitWave {{
-            0%,100% {{ transform:translate(-50%, -50%) scale(.91); opacity:.16; }}
-            50% {{ transform:translate(-50%, -50%) scale(1.045); opacity:.48; }}
+        @keyframes orbitRadiate {{
+            0% {{ transform:translate(-50%, -50%) scale(.025); opacity:0; border-color:rgba(190,215,255,.08); }}
+            9% {{ opacity:.12; }}
+            30% {{ opacity:.34; border-color:rgba(190,215,255,.28); }}
+            58% {{ opacity:.22; border-color:rgba(160,195,255,.20); }}
+            82% {{ opacity:.08; }}
+            100% {{ transform:translate(-50%, -50%) scale(1.22); opacity:0; border-color:rgba(160,195,255,.05); }}
         }}
         /* Silver glass CTA, positioned below the welcome panel. */
         .st-key-enter_welcome_dashboard {{
