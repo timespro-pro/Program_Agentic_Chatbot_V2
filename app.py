@@ -4954,6 +4954,7 @@ if not st.session_state.welcome_intro_complete:
               linear-gradient(135deg, #06143D 0%, #09266D 52%, #160B4D 100%);
             border: 1px solid rgba(170,198,255,.24);
             box-shadow: 0 25px 80px rgba(0,0,0,.24);
+            isolation: isolate;
             animation: welcomeFadeIn .75s ease-out both, welcomeBreath 5.2s 1s ease-in-out infinite;
         }}
         .welcome-screen:before, .welcome-screen:after {{
@@ -4963,7 +4964,24 @@ if not st.session_state.welcome_intro_complete:
             pointer-events: none;
         }}
         .welcome-screen:after {{ width: 72vw; height: 72vw; animation-delay: -3s; }}
-        .welcome-content {{ position: relative; z-index: 1; animation: riseIn 1s .15s both; }}
+        /* Prominent moving light beam and luminous ambient orbs. */
+        .welcome-energy-sweep {{
+            position: absolute; z-index: 0; pointer-events: none;
+            top: -55%; left: -58%; width: 34%; height: 210%;
+            transform: rotate(24deg);
+            background: linear-gradient(90deg, transparent 0%, rgba(87,160,255,.04) 22%, rgba(126,190,255,.22) 48%, rgba(255,255,255,.30) 51%, rgba(92,142,255,.13) 72%, transparent 100%);
+            filter: blur(7px);
+            animation: welcomeLightSweep 6.8s cubic-bezier(.42,0,.25,1) infinite;
+        }}
+        .welcome-energy-orb {{
+            position: absolute; z-index: 0; pointer-events: none; border-radius: 50%;
+            width: 230px; height: 230px; filter: blur(38px); opacity: .34;
+            background: radial-gradient(circle, rgba(39,133,255,.9), rgba(39,133,255,0) 68%);
+            animation: orbDrift 8s ease-in-out infinite alternate;
+        }}
+        .welcome-energy-orb.orb-left {{ left: -75px; top: 38%; }}
+        .welcome-energy-orb.orb-right {{ right: -65px; top: 8%; width: 280px; height: 280px; background: radial-gradient(circle, rgba(164,78,255,.75), rgba(164,78,255,0) 70%); animation-delay: -4s; }}
+        .welcome-content {{ position: relative; z-index: 2; animation: riseIn 1s .15s both; }}
         .welcome-logo {{
             display: block; width: min(265px, 58vw); height: auto;
             max-height: 100px; object-fit: contain; margin: 0 auto 34px;
@@ -4980,6 +4998,14 @@ if not st.session_state.welcome_intro_complete:
         @keyframes welcomeBreath {{ 0%,100% {{ box-shadow:0 25px 80px rgba(0,0,0,.24); border-color:rgba(170,198,255,.24); }} 50% {{ box-shadow:0 32px 96px rgba(32,105,255,.24), 0 0 34px rgba(120,165,255,.10); border-color:rgba(190,215,255,.38); }} }}
         @keyframes riseIn {{ from {{opacity:0; transform:translateY(22px)}} to {{opacity:1; transform:translateY(0)}} }}
         @keyframes orbitPulse {{ 0%,100% {{transform:scale(.94); opacity:.35}} 50% {{transform:scale(1.04); opacity:.8}} }}
+        @keyframes welcomeLightSweep {{
+            0% {{ left:-58%; opacity:0; }}
+            12% {{ opacity:.9; }}
+            48% {{ opacity:.72; }}
+            68% {{ opacity:0; }}
+            100% {{ left:128%; opacity:0; }}
+        }}
+        @keyframes orbDrift {{ 0% {{ transform:translate3d(-18px,12px,0) scale(.82); opacity:.18; }} 100% {{ transform:translate3d(55px,-28px,0) scale(1.22); opacity:.48; }} }}
         @keyframes lineFlow {{ from {{background-position:0 0}} to {{background-position:200% 0}} }}
         @keyframes sparkFloat {{ 0%,100% {{transform:translateY(0) rotate(-8deg)}} 50% {{transform:translateY(-8px) rotate(8deg)}} }}
         /* Silver glass CTA, positioned below the welcome panel. */
@@ -5009,9 +5035,12 @@ if not st.session_state.welcome_intro_complete:
             .welcome-screen {{ min-height: calc(100vh - 10rem); padding: 34px 18px; }}
             .welcome-logo {{ width: min(220px, 60vw); margin-bottom: 26px; }}
         }}
-        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-line,.welcome-spark,.st-key-enter_welcome_dashboard {{{{ animation:none !important; }}}} }}}}
+        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-energy-sweep,.welcome-energy-orb,.welcome-line,.welcome-spark,.st-key-enter_welcome_dashboard {{{{ animation:none !important; }}}} }}}}
         </style>
         <div class="welcome-screen">
+          <div class="welcome-energy-sweep"></div>
+          <div class="welcome-energy-orb orb-left"></div>
+          <div class="welcome-energy-orb orb-right"></div>
           <div class="welcome-content">
             {welcome_logo_html}
             <div class="welcome-spark">✦</div>
