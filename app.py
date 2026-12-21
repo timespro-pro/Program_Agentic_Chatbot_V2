@@ -5197,165 +5197,123 @@ selected_page = st.radio(
     label_visibility="collapsed",
 )
 
-# Page-specific ambient motion. Effects sit behind all dashboard content.
-# A dark vignette improves contrast while soft blurred gradient ribbons provide
-# calm movement without crossing over text, charts or interactive controls.
-if selected_page == "Program Analysis":
-    render_html(
-        """
-        <style>
-        /* Keep the animated atmosphere below Streamlit's content layer. */
-        .timespro-page-atmosphere {
-            position: fixed; inset: 0; z-index: 0; pointer-events: none;
-            overflow: hidden; isolation: isolate;
-        }
-        .stMainBlockContainer { position: relative; z-index: 2; }
-        [data-testid="stAppViewContainer"] > .main { position: relative; z-index: 1; }
-        .timespro-page-atmosphere:after {
-            content: ""; position: absolute; inset: 0; z-index: 3;
-            background: radial-gradient(ellipse at 50% 42%, rgba(4,15,42,0) 25%, rgba(3,12,34,.18) 68%, rgba(2,8,25,.48) 100%);
-        }
-        .timespro-program-atmosphere:before,
-        .timespro-program-atmosphere .flow-ribbon {
-            content: ""; position: absolute; width: 85vw; height: 34vh;
-            left: -12vw; top: 18%; border-radius: 50%;
-            background: radial-gradient(ellipse at 50% 50%, rgba(42,112,235,.16) 0%, rgba(78,91,210,.09) 38%, transparent 72%);
-            filter: blur(34px); opacity: .72;
-            transform: rotate(-14deg);
-            animation: programGradientFlow 24s ease-in-out infinite alternate;
-        }
-        .timespro-program-atmosphere .flow-ribbon.second {
-            width: 72vw; height: 30vh; left: 38vw; top: 58%;
-            background: radial-gradient(ellipse at 50% 50%, rgba(119,91,218,.13) 0%, rgba(43,111,211,.07) 42%, transparent 73%);
-            animation-duration: 31s; animation-delay: -11s; transform: rotate(18deg);
-        }
-        .timespro-program-atmosphere .flow-ribbon.third {
-            width: 58vw; height: 24vh; left: 12vw; top: 76%;
-            background: radial-gradient(ellipse at 50% 50%, rgba(79,157,236,.10) 0%, transparent 72%);
-            animation-duration: 28s; animation-delay: -17s;
-        }
-        @keyframes programGradientFlow {
-            0% { transform: translate3d(-3vw,-2vh,0) rotate(-14deg) scale(.92); opacity: .42; }
-            50% { opacity: .78; }
-            100% { transform: translate3d(8vw,4vh,0) rotate(8deg) scale(1.12); opacity: .58; }
-        }
-        @media (prefers-reduced-motion: reduce) { .timespro-page-atmosphere *,.timespro-page-atmosphere:before { animation:none !important; } }
-        </style>
-        <div class="timespro-page-atmosphere timespro-program-atmosphere">
-            <i class="flow-ribbon"></i><i class="flow-ribbon second"></i><i class="flow-ribbon third"></i>
-        </div>
-        """
-    )
-else:
-    render_html(
-        """
-        <style>
-        .timespro-page-atmosphere {
-            position: fixed; inset: 0; z-index: 0; pointer-events: none;
-            overflow: hidden; isolation: isolate;
-        }
-        .stMainBlockContainer { position: relative; z-index: 2; }
-        [data-testid="stAppViewContainer"] > .main { position: relative; z-index: 1; }
-        .timespro-page-atmosphere:after {
-            content: ""; position: absolute; inset: 0; z-index: 3;
-            background: radial-gradient(ellipse at 50% 42%, rgba(4,15,42,0) 22%, rgba(3,12,34,.20) 70%, rgba(2,8,25,.50) 100%);
-        }
-        .timespro-category-atmosphere:before,
-        .timespro-category-atmosphere .gradient-cloud {
-            content: ""; position: absolute; width: 76vw; height: 40vh;
-            left: 48vw; top: 8%; border-radius: 50%;
-            background: radial-gradient(ellipse at 50% 50%, rgba(74,112,232,.15) 0%, rgba(92,83,201,.09) 42%, transparent 74%);
-            filter: blur(42px); opacity: .72;
-            animation: categoryGradientDrift 29s ease-in-out infinite alternate;
-        }
-        .timespro-category-atmosphere .gradient-cloud.purple {
-            width: 66vw; height: 34vh; left: -8vw; top: 56%;
-            background: radial-gradient(ellipse at 50% 50%, rgba(137,91,220,.14) 0%, rgba(61,102,205,.07) 45%, transparent 75%);
-            animation-duration: 34s; animation-delay: -13s;
-        }
-        .timespro-category-atmosphere .gradient-cloud.blue {
-            width: 54vw; height: 28vh; left: 34vw; top: 72%;
-            background: radial-gradient(ellipse at 50% 50%, rgba(53,147,226,.11) 0%, transparent 73%);
-            animation-duration: 26s; animation-delay: -8s;
-        }
-        @keyframes categoryGradientDrift {
-            0% { transform: translate3d(-4vw,2vh,0) scale(.88) rotate(-8deg); opacity: .38; }
-            55% { opacity: .74; }
-            100% { transform: translate3d(5vw,-3vh,0) scale(1.16) rotate(9deg); opacity: .55; }
-        }
-        @media (prefers-reduced-motion: reduce) { .timespro-page-atmosphere *,.timespro-page-atmosphere:before { animation:none !important; } }
-        </style>
-        <div class="timespro-page-atmosphere timespro-category-atmosphere">
-            <i class="gradient-cloud"></i><i class="gradient-cloud purple"></i><i class="gradient-cloud blue"></i>
-        </div>
-        """
-    )
+# Unified Apple-inspired Liquid Glass visual system.
+# Older page-specific beams, orbit rings, particles and ribbon layers are removed.
+render_html(
+    """
+    <style>
+    /* Ambient liquid colour: slow, abstract gradient fields behind the UI. */
+    [data-testid="stApp"], html, body {
+        background: #071329 !important;
+    }
+    [data-testid="stAppViewContainer"] {
+        position: relative; isolation: isolate;
+        background: transparent !important;
+    }
+    [data-testid="stAppViewContainer"]::before {
+        content: ""; position: fixed; inset: -18%; z-index: -1; pointer-events: none;
+        background:
+          radial-gradient(ellipse at 16% 22%, rgba(42,119,255,.25), transparent 34%),
+          radial-gradient(ellipse at 82% 28%, rgba(119,82,231,.22), transparent 35%),
+          radial-gradient(ellipse at 58% 88%, rgba(26,157,208,.16), transparent 38%),
+          linear-gradient(145deg, #071329 0%, #0a1733 48%, #10152f 100%);
+        filter: saturate(112%);
+        animation: liquidAmbient 34s ease-in-out infinite alternate;
+    }
+    [data-testid="stAppViewContainer"]::after {
+        content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+        background: radial-gradient(ellipse at center, transparent 35%, rgba(1,7,22,.30) 100%);
+    }
+    @keyframes liquidAmbient {
+        0% { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+        50% { transform: translate3d(1%, 1.2%, 0) scale(1.035); }
+        100% { transform: translate3d(2%, -1.5%, 0) scale(1.02); }
+    }
 
-if selected_page == "Program Analysis":
-    render_html(
-        """
-        <style>
-        .timespro-page-atmosphere { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-        .stMainBlockContainer { position: relative; z-index: 2; }
-        .timespro-program-atmosphere:before,
-        .timespro-program-atmosphere:after {
-            content: ""; position: absolute; left: -35%; width: 170%; height: 3px;
-            background: linear-gradient(90deg, transparent 0%, rgba(42,128,255,0) 12%, rgba(92,166,255,.22) 32%, rgba(165,210,255,.78) 50%, rgba(92,166,255,.22) 68%, rgba(42,128,255,0) 88%, transparent 100%);
-            filter: drop-shadow(0 0 10px rgba(60,135,255,.62)) drop-shadow(0 0 22px rgba(60,135,255,.28));
-            animation: programDataFlow 17s linear infinite; opacity: .95;
-        }
-        .timespro-program-atmosphere:before { top: 34%; }
-        .timespro-program-atmosphere:after { top: 69%; animation-duration: 23s; animation-delay: -8s; opacity: .65; }
-        .timespro-program-atmosphere .program-node {
-            position: absolute; width: 8px; height: 8px; border-radius: 50%;
-            background: rgba(190,220,255,.95); box-shadow: 0 0 14px 5px rgba(57,132,255,.48), 0 0 28px 8px rgba(57,132,255,.20);
-            animation: programNodeDrift 12s ease-in-out infinite;
-        }
-        .timespro-program-atmosphere .n1 { top: 25%; left: 12%; }
-        .timespro-program-atmosphere .n2 { top: 58%; left: 83%; animation-delay: -4s; }
-        .timespro-program-atmosphere .n3 { top: 82%; left: 39%; animation-delay: -7s; }
-        @keyframes programDataFlow { 0% { transform: translateX(-12%) scaleX(.72); opacity: 0; } 18% { opacity: .8; } 75% { opacity: .45; } 100% { transform: translateX(12%) scaleX(1.08); opacity: 0; } }
-        @keyframes programNodeDrift { 0%,100% { transform: translate3d(0,0,0); opacity: .22; } 50% { transform: translate3d(18px,-12px,0); opacity: .75; } }
-        @media (prefers-reduced-motion: reduce) { .timespro-page-atmosphere *, .timespro-page-atmosphere:before, .timespro-page-atmosphere:after { animation: none !important; } }
-        </style>
-        <div class="timespro-page-atmosphere timespro-program-atmosphere"><i class="program-node n1"></i><i class="program-node n2"></i><i class="program-node n3"></i></div>
-        """
-    )
-else:
-    render_html(
-        """
-        <style>
-        .timespro-page-atmosphere { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-        .stMainBlockContainer { position: relative; z-index: 2; }
-        .timespro-category-atmosphere:before,
-        .timespro-category-atmosphere:after {
-            content: ""; position: absolute; width: min(62vw, 760px); aspect-ratio: 1;
-            border: 2px solid rgba(125,177,255,.34); border-radius: 50%;
-            background: radial-gradient(circle, rgba(53,111,238,.12) 0%, rgba(53,111,238,.035) 42%, transparent 70%);
-            box-shadow: 0 0 24px rgba(70,132,255,.18), inset 0 0 24px rgba(70,132,255,.08);
-            left: 72%; top: 47%; transform: translate(-50%,-50%) scale(.72);
-            animation: categoryHalo 15s ease-in-out infinite;
-        }
-        .timespro-category-atmosphere:after {
-            width: min(42vw, 520px); left: 9%; top: 78%;
-            border-color: rgba(177,145,255,.30); box-shadow: 0 0 26px rgba(157,119,255,.18), inset 0 0 24px rgba(157,119,255,.08); animation-delay: -7.5s; animation-duration: 18s;
-        }
-        .timespro-category-atmosphere .category-dot {
-            position: absolute; width: 7px; height: 7px; border-radius: 50%;
-            background: rgba(190,215,255,.92); box-shadow: 0 0 14px 4px rgba(85,135,255,.42), 0 0 25px 7px rgba(85,135,255,.18);
-            animation: categoryDotPulse 5.5s ease-in-out infinite;
-        }
-        .timespro-category-atmosphere .c1 { left: 18%; top: 31%; }
-        .timespro-category-atmosphere .c2 { left: 88%; top: 24%; animation-delay: -1.8s; }
-        .timespro-category-atmosphere .c3 { left: 76%; top: 83%; animation-delay: -3.6s; }
-        .timespro-category-atmosphere .c4 { left: 43%; top: 91%; animation-delay: -2.6s; }
-        @keyframes categoryHalo { 0%,100% { opacity: .58; transform: translate(-50%,-50%) scale(.68); } 50% { opacity: .95; transform: translate(-50%,-50%) scale(1.08); } }
-        @keyframes categoryDotPulse { 0%,100% { opacity: .18; transform: scale(.7); } 50% { opacity: .72; transform: scale(1.55); } }
-        @media (prefers-reduced-motion: reduce) { .timespro-page-atmosphere *, .timespro-page-atmosphere:before, .timespro-page-atmosphere:after { animation: none !important; } }
-        </style>
-        <div class="timespro-page-atmosphere timespro-category-atmosphere"><i class="category-dot c1"></i><i class="category-dot c2"></i><i class="category-dot c3"></i><i class="category-dot c4"></i></div>
-        """
-    )
+    /* Shared glass material */
+    .metric-card, .performance-panel, .ai-section, .objective-card,
+    .source-card, .analysis-card, .chat-card, [data-testid="stExpander"],
+    [data-testid="stDataFrame"], [data-testid="stTable"] {
+        background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.045)) !important;
+        border: 1px solid rgba(205,225,255,.19) !important;
+        border-radius: 22px !important;
+        backdrop-filter: blur(26px) saturate(155%) !important;
+        -webkit-backdrop-filter: blur(26px) saturate(155%) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.16),
+                    inset 0 -1px 0 rgba(255,255,255,.035),
+                    0 18px 48px rgba(0,0,0,.20) !important;
+    }
+    .metric-card, .performance-panel, .ai-section, .objective-card {
+        position: relative; overflow: hidden;
+    }
+    .metric-card::after, .performance-panel::after, .ai-section::after, .objective-card::after {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        background: linear-gradient(118deg, rgba(255,255,255,.10), transparent 32%, transparent 72%, rgba(150,190,255,.035));
+    }
+    .metric-card:hover, .performance-panel:hover, .ai-section:hover, .objective-card:hover {
+        border-color: rgba(190,218,255,.30) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.20), 0 22px 54px rgba(0,0,0,.25) !important;
+    }
+
+    /* Streamlit inputs and selection controls */
+    div[data-baseweb="select"] > div,
+    div[data-testid="stTextInput"] input, div[data-testid="stNumberInput"] input,
+    div[data-testid="stTextArea"] textarea, div[data-testid="stDateInput"] input,
+    div[data-testid="stMultiSelect"] [data-baseweb="select"] > div {
+        background: rgba(190,210,255,.085) !important;
+        color: inherit !important; border: 1px solid rgba(205,225,255,.20) !important;
+        border-radius: 14px !important;
+        backdrop-filter: blur(18px) saturate(145%) !important;
+        -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.10) !important;
+    }
+    div[data-baseweb="select"] > div:hover,
+    div[data-testid="stTextInput"] input:focus, div[data-testid="stTextArea"] textarea:focus {
+        border-color: rgba(135,185,255,.52) !important;
+        box-shadow: 0 0 0 3px rgba(73,139,255,.12), inset 0 1px 0 rgba(255,255,255,.12) !important;
+    }
+    [data-testid="stPopover"] button, [data-testid="stDownloadButton"] button,
+    div[data-testid="stButton"] button {
+        border: 1px solid rgba(215,230,255,.24) !important;
+        border-radius: 999px !important;
+        background: linear-gradient(145deg, rgba(225,239,255,.19), rgba(115,153,220,.10)) !important;
+        color: inherit !important;
+        backdrop-filter: blur(20px) saturate(160%) !important;
+        -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 22px rgba(0,0,0,.14) !important;
+        transition: transform .2s ease, background .2s ease, border-color .2s ease !important;
+    }
+    div[data-testid="stButton"] button:hover, [data-testid="stDownloadButton"] button:hover {
+        transform: translateY(-1px); border-color: rgba(190,220,255,.48) !important;
+        background: linear-gradient(145deg, rgba(225,239,255,.25), rgba(115,153,220,.15)) !important;
+    }
+
+    /* Navigation pills */
+    div[role="radiogroup"] {
+        display: inline-flex; gap: 5px; padding: 5px !important;
+        border: 1px solid rgba(205,225,255,.16); border-radius: 999px;
+        background: rgba(170,195,240,.07); backdrop-filter: blur(22px) saturate(150%);
+    }
+    div[role="radiogroup"] label {
+        border-radius: 999px !important; padding: 5px 13px !important;
+    }
+
+    /* Tables: soft glass headers and restrained separators */
+    [data-testid="stDataFrame"] [role="columnheader"],
+    [data-testid="stTable"] thead th {
+        background: rgba(125,165,235,.16) !important;
+        border-bottom: 1px solid rgba(205,225,255,.18) !important;
+    }
+    [data-testid="stDataFrame"] [role="gridcell"],
+    [data-testid="stTable"] tbody td {
+        border-color: rgba(205,225,255,.09) !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        [data-testid="stAppViewContainer"]::before { animation: none !important; }
+    }
+    </style>
+    """
+)
 
 if selected_page == "Program Analysis":
 
