@@ -5054,13 +5054,53 @@ if not st.session_state.welcome_intro_complete:
     with enter_col:
         if st.button("Enter Dashboard  →", type="secondary", use_container_width=True, key="enter_welcome_dashboard"):
             try:
-                with st.spinner("Finishing dashboard preparation…"):
-                    st.session_state.startup_preloaded_data = preload_future.result()
+                # Reuse the data prepared behind the welcome screen, then reveal
+                # the dashboard with a short visual transition on the next run.
+                st.session_state.startup_preloaded_data = preload_future.result()
+                st.session_state.welcome_transition_once = True
                 st.session_state.welcome_intro_complete = True
                 st.rerun()
             except Exception as exc:
                 st.error(f"Dashboard preparation failed: {exc}")
     st.stop()
+
+
+# A one-time reveal animation runs immediately after the welcome screen closes.
+# Streamlit still performs its normal rerun, but the user sees a smooth fade
+# instead of an abrupt visual replacement.
+if st.session_state.pop("welcome_transition_once", False):
+    st.markdown(
+        """
+        <style>
+        @keyframes dashboardContentReveal {
+            0% { opacity: 0; transform: translateY(12px) scale(.995); filter: blur(3px); }
+            65% { opacity: 1; filter: blur(0); }
+            100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+        }
+        @keyframes welcomeCurtainFade {
+            0% { opacity: 1; }
+            100% { opacity: 0; visibility: hidden; }
+        }
+        section[data-testid="stMain"] {
+            animation: dashboardContentReveal 1.05s cubic-bezier(.2,.75,.25,1) both;
+        }
+        .dashboard-transition-curtain {
+            position: fixed; inset: 0; z-index: 999999;
+            pointer-events: none;
+            background:
+              radial-gradient(circle at 50% 42%, rgba(39,112,255,.28), transparent 38%),
+              linear-gradient(135deg, #06143D 0%, #09266D 52%, #160B4D 100%);
+            animation: welcomeCurtainFade 1.05s ease-in-out forwards;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            section[data-testid="stMain"], .dashboard-transition-curtain { animation: none !important; }
+            .dashboard-transition-curtain { display: none; }
+        }
+        </style>
+        <div class="dashboard-transition-curtain"></div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # =========================================================
