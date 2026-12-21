@@ -4954,7 +4954,7 @@ if not st.session_state.welcome_intro_complete:
               linear-gradient(135deg, #06143D 0%, #09266D 52%, #160B4D 100%);
             border: 1px solid rgba(170,198,255,.24);
             box-shadow: 0 25px 80px rgba(0,0,0,.24);
-            animation: welcomeFadeIn .75s ease-out both;
+            animation: welcomeFadeIn .75s ease-out both, welcomeBreath 5.2s 1s ease-in-out infinite;
         }}
         .welcome-screen:before, .welcome-screen:after {{
             content: ""; position: absolute; width: 52vw; height: 52vw;
@@ -4977,6 +4977,7 @@ if not st.session_state.welcome_intro_complete:
         .welcome-line {{ width: 150px; height: 4px; margin: 28px auto 0; border-radius: 9px; background: linear-gradient(90deg,#087BFF,#7A54E8,#FF3042); background-size: 200% 100%; animation: lineFlow 2.8s linear infinite; }}
         .welcome-spark {{ font-size: 2.3rem; margin-bottom: 18px; animation: sparkFloat 3s ease-in-out infinite; }}
         @keyframes welcomeFadeIn {{ from {{opacity:0; transform:scale(.985)}} to {{opacity:1; transform:scale(1)}} }}
+        @keyframes welcomeBreath {{ 0%,100% {{ box-shadow:0 25px 80px rgba(0,0,0,.24); border-color:rgba(170,198,255,.24); }} 50% {{ box-shadow:0 32px 96px rgba(32,105,255,.24), 0 0 34px rgba(120,165,255,.10); border-color:rgba(190,215,255,.38); }} }}
         @keyframes riseIn {{ from {{opacity:0; transform:translateY(22px)}} to {{opacity:1; transform:translateY(0)}} }}
         @keyframes orbitPulse {{ 0%,100% {{transform:scale(.94); opacity:.35}} 50% {{transform:scale(1.04); opacity:.8}} }}
         @keyframes lineFlow {{ from {{background-position:0 0}} to {{background-position:200% 0}} }}
@@ -5024,18 +5025,6 @@ if not st.session_state.welcome_intro_complete:
         unsafe_allow_html=True,
     )
     preload_future = st.session_state.startup_preload_future
-    if preload_future.done() and preload_future.exception() is None:
-        st.markdown(
-            '<div style="text-align:center;color:#C8D8FF;font-size:.88rem;'
-            'margin:12px 0 0">Your workspace is ready.</div>',
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            '<div style="text-align:center;color:#C8D8FF;font-size:.88rem;'
-            'margin:12px 0 0">Preparing your workspace in the background…</div>',
-            unsafe_allow_html=True,
-        )
 
     _, enter_col, _ = st.columns([1, 1.2, 1])
     with enter_col:
