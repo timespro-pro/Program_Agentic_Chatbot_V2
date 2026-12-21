@@ -4957,20 +4957,21 @@ if not st.session_state.welcome_intro_complete:
             isolation: isolate;
             animation: welcomeFadeIn .75s ease-out both;
         }}
-        /* Two subtle concentric rings repeatedly emerge at the centre and radiate outwards. */
+        /* Visible but restrained concentric waves: each ring is born at centre, expands and fades. */
         .welcome-screen:before, .welcome-screen:after {{
             content: ""; position: absolute; left: 50%; top: 50%;
-            width: min(86vw, 1120px); height: min(86vw, 1120px);
-            border: 1.5px solid rgba(176,205,255,.34); border-radius: 50%;
-            pointer-events: none; z-index: 0;
-            transform: translate(-50%, -50%) scale(.025);
+            width: min(94vw, 1220px); height: min(94vw, 1220px);
+            border: 2px solid rgba(183,211,255,.62); border-radius: 50%;
+            pointer-events: none; z-index: 1;
+            transform: translate(-50%, -50%) scale(.015);
             opacity: 0;
-            box-shadow: 0 0 12px rgba(111,164,255,.08), inset 0 0 12px rgba(111,164,255,.04);
-            animation: orbitRadiate 8.5s cubic-bezier(.18,.55,.38,1) infinite;
+            box-shadow: 0 0 18px rgba(111,164,255,.22), inset 0 0 18px rgba(111,164,255,.10);
+            animation: orbitRadiate 7.2s ease-out infinite;
+            will-change: transform, opacity;
         }}
         .welcome-screen:after {{
-            border-color: rgba(198,216,255,.25);
-            animation-delay: -4.25s;
+            border-color: rgba(213,229,255,.52);
+            animation-delay: -3.6s;
         }}
         .welcome-content {{ position: relative; z-index: 2; animation: riseIn 1s .15s both; }}
         .welcome-logo {{
@@ -4984,17 +4985,26 @@ if not st.session_state.welcome_intro_complete:
         .welcome-title {{ color: #fff; font-size: clamp(2rem, 5vw, 3.65rem); font-weight: 900; letter-spacing: -.045em; line-height: 1.08; margin: 0; }}
         .welcome-subtitle {{ color: #C8D8FF; font-size: 1.05rem; margin-top: 16px; }}
         .welcome-line {{ width: 150px; height: 4px; margin: 28px auto 0; border-radius: 9px; background: linear-gradient(90deg,#087BFF,#7A54E8,#FF3042); }}
-        .welcome-spark {{ font-size: 2.3rem; margin-bottom: 18px; }}
+        .welcome-spark {{
+            display: inline-block; font-size: 2.55rem; margin-bottom: 18px;
+            color: #F5F8FF; text-shadow: 0 0 10px rgba(180,210,255,.75), 0 0 26px rgba(85,145,255,.55);
+            transform-origin: 50% 50%; animation: sparkFloat 2.8s ease-in-out infinite;
+            will-change: transform, filter;
+        }}
         @keyframes welcomeFadeIn {{ from {{opacity:0; transform:scale(.985)}} to {{opacity:1; transform:scale(1)}} }}
         
         @keyframes riseIn {{ from {{opacity:0; transform:translateY(22px)}} to {{opacity:1; transform:translateY(0)}} }}
         @keyframes orbitRadiate {{
-            0% {{ transform:translate(-50%, -50%) scale(.025); opacity:0; border-color:rgba(190,215,255,.08); }}
-            9% {{ opacity:.12; }}
-            30% {{ opacity:.34; border-color:rgba(190,215,255,.28); }}
-            58% {{ opacity:.22; border-color:rgba(160,195,255,.20); }}
-            82% {{ opacity:.08; }}
-            100% {{ transform:translate(-50%, -50%) scale(1.22); opacity:0; border-color:rgba(160,195,255,.05); }}
+            0% {{ transform:translate(-50%, -50%) scale(.015); opacity:0; border-color:rgba(205,225,255,.10); }}
+            8% {{ opacity:.18; }}
+            24% {{ opacity:.48; border-color:rgba(205,225,255,.58); }}
+            52% {{ opacity:.34; border-color:rgba(160,200,255,.42); }}
+            78% {{ opacity:.16; }}
+            100% {{ transform:translate(-50%, -50%) scale(1.32); opacity:0; border-color:rgba(160,195,255,.08); }}
+        }}
+        @keyframes sparkFloat {{
+            0%, 100% {{ transform:translateY(0) rotate(-5deg) scale(1); filter:drop-shadow(0 0 5px rgba(170,205,255,.35)); }}
+            50% {{ transform:translateY(-9px) rotate(5deg) scale(1.16); filter:drop-shadow(0 0 15px rgba(170,205,255,.95)); }}
         }}
         /* Silver glass CTA, positioned below the welcome panel. */
         .st-key-enter_welcome_dashboard {{
@@ -5023,7 +5033,7 @@ if not st.session_state.welcome_intro_complete:
             .welcome-screen {{ min-height: calc(100vh - 10rem); padding: 34px 18px; }}
             .welcome-logo {{ width: min(220px, 60vw); margin-bottom: 26px; }}
         }}
-        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.st-key-enter_welcome_dashboard {{{{ animation:none !important; }}}} }}}}
+        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-spark,.st-key-enter_welcome_dashboard {{{{ animation:none !important; }}}} }}}}
         </style>
         <div class="welcome-screen">
           <div class="welcome-content">
