@@ -3,6 +3,7 @@ import html
 import json
 import re
 import textwrap
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pandas as pd
@@ -4870,10 +4871,43 @@ def render_ai_diagnosis(
 # =========================================================
 # WELCOME / TRANSITION SCREEN
 # =========================================================
-# Show once when a fresh Streamlit session opens. The dashboard is rendered
-# only after the user enters, avoiding a flash on ordinary widget reruns.
+# Show once when a fresh Streamlit session opens. Start loading the core
+# datasets in a background worker immediately, while the welcome screen is
+# visible. This hides most first-load data I/O behind the intro screen.
+def _preload_startup_datasets():
+    data_dir = APP_DIR / "data"
+    primary_path = data_dir / "Program Batch Data.csv"
+    advisor_path = data_dir / "Advisor Mix.csv"
+    category_path = data_dir / "Category Analysis Data.csv"
+
+    if not primary_path.exists():
+        raise FileNotFoundError(f"Unified data source not found: {primary_path}")
+
+    primary = normalize_source_columns(pd.read_csv(primary_path, low_memory=False))
+    advisor = (
+        pd.read_csv(advisor_path, low_memory=False)
+        if advisor_path.exists() else pd.DataFrame()
+    )
+    category = (
+        normalize_source_columns(pd.read_csv(category_path, low_memory=False))
+        if category_path.exists() else pd.DataFrame()
+    )
+    return {"primary": primary, "advisor": advisor, "category": category}
+
+
 if "welcome_intro_complete" not in st.session_state:
     st.session_state.welcome_intro_complete = False
+
+# Keep one background task per Streamlit session. It continues running while
+# the user views the welcome screen and is reused when Enter Dashboard is clicked.
+if "startup_preload_future" not in st.session_state:
+    if "startup_preload_executor" not in st.session_state:
+        st.session_state.startup_preload_executor = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="timespro-startup"
+        )
+    st.session_state.startup_preload_future = (
+        st.session_state.startup_preload_executor.submit(_preload_startup_datasets)
+    )
 
 if not st.session_state.welcome_intro_complete:
     # Embed the official white/red TimesPro logo in the welcome panel.
@@ -4989,11 +5023,30 @@ if not st.session_state.welcome_intro_complete:
         """,
         unsafe_allow_html=True,
     )
+    preload_future = st.session_state.startup_preload_future
+    if preload_future.done() and preload_future.exception() is None:
+        st.markdown(
+            '<div style="text-align:center;color:#C8D8FF;font-size:.88rem;'
+            'margin:12px 0 0">Your workspace is ready.</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            '<div style="text-align:center;color:#C8D8FF;font-size:.88rem;'
+            'margin:12px 0 0">Preparing your workspace in the background…</div>',
+            unsafe_allow_html=True,
+        )
+
     _, enter_col, _ = st.columns([1, 1.2, 1])
     with enter_col:
         if st.button("Enter Dashboard  →", type="secondary", use_container_width=True, key="enter_welcome_dashboard"):
-            st.session_state.welcome_intro_complete = True
-            st.rerun()
+            try:
+                with st.spinner("Finishing dashboard preparation…"):
+                    st.session_state.startup_preloaded_data = preload_future.result()
+                st.session_state.welcome_intro_complete = True
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Dashboard preparation failed: {exc}")
     st.stop()
 
 
@@ -5015,7 +5068,12 @@ def load_primary_data():
 
 try:
 
-    raw_df = load_primary_data()
+    _startup_data = st.session_state.get("startup_preloaded_data")
+    raw_df = (
+        _startup_data["primary"]
+        if isinstance(_startup_data, dict) and "primary" in _startup_data
+        else load_primary_data()
+    )
 
 except Exception as exc:
 
@@ -5039,7 +5097,11 @@ def load_advisor_mix():
     return pd.read_csv(advisor_path, low_memory=False)
 
 
-advisor_df = load_advisor_mix()
+advisor_df = (
+    _startup_data.get("advisor", pd.DataFrame())
+    if isinstance(_startup_data, dict)
+    else load_advisor_mix()
+)
 
 
 # =========================================================
@@ -6391,7 +6453,12 @@ else:
         return normalize_source_columns(pd.read_csv(path, low_memory=False))
 
     try:
-        category_raw_df = load_category_data(str(category_data_path))
+        _startup_data = st.session_state.get("startup_preloaded_data")
+        category_raw_df = (
+            _startup_data.get("category", pd.DataFrame())
+            if isinstance(_startup_data, dict)
+            else load_category_data(str(category_data_path))
+        )
         render_category_analysis(st, category_raw_df)
     except Exception as exc:
         st.error(f"Unable to load or render Category Analysis: {exc}")
