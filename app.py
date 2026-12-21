@@ -4957,59 +4957,22 @@ if not st.session_state.welcome_intro_complete:
             isolation: isolate;
             animation: welcomeFadeIn .75s ease-out both;
         }}
+        /* Restrained circular orbit rings: slow breathing with soft outward waves. */
         .welcome-screen:before, .welcome-screen:after {{
-            content: ""; position: absolute; width: 52vw; height: 52vw;
-            border: 1px solid rgba(160,195,255,.075); border-radius: 50%;
-            animation: orbitBreath 18s ease-in-out infinite;
-            pointer-events: none;
-            box-shadow: 0 0 26px rgba(112,157,255,.025);
+            content: ""; position: absolute; left: 50%; top: 50%;
+            width: 52vw; height: 52vw;
+            border: 1px solid rgba(160,195,255,.16); border-radius: 50%;
+            pointer-events: none; z-index: 0;
+            transform: translate(-50%, -50%);
+            animation: orbitBreath 7.5s ease-in-out infinite;
         }}
-        .welcome-screen:after {{ width: 72vw; height: 72vw; animation-delay: -9s; border-color: rgba(185,170,255,.055); }}
-        /* The orbit rings are the only continuously animated visual effect. */
-        /* Legacy beam, ripple and ambient-orb layers are intentionally disabled. */
-        .welcome-energy-sweep, .welcome-ripple-layer, .welcome-energy-orb {{ display: none !important; }}
-        /* Prominent moving light beam and luminous ambient orbs. */
-        .welcome-energy-sweep {{
-            position: absolute; z-index: 0; pointer-events: none;
-            top: -55%; left: -58%; width: 34%; height: 210%;
-            transform: rotate(24deg);
-            background: linear-gradient(90deg, transparent 0%, rgba(87,160,255,.04) 22%, rgba(126,190,255,.22) 48%, rgba(255,255,255,.30) 51%, rgba(92,142,255,.13) 72%, transparent 100%);
-            filter: blur(7px);
-            animation: welcomeLightSweep 6.8s cubic-bezier(.42,0,.25,1) infinite;
+        .welcome-screen:after {{
+            width: 72vw; height: 72vw;
+            border-color: rgba(160,195,255,.10);
+            animation: orbitWave 9s ease-in-out infinite;
+            animation-delay: -4.5s;
         }}
-        /* Concentric energy waves radiate continuously from the exact centre. */
-        .welcome-ripple-layer {{
-            position: absolute; inset: 0; z-index: 1; overflow: hidden;
-            pointer-events: none; display: grid; place-items: center;
-            border-radius: inherit; contain: paint;
-        }}
-        .welcome-ripple-layer span {{
-            position: absolute; left: 50%; top: 50%;
-            width: clamp(110px, 13vw, 190px); aspect-ratio: 1;
-            border-radius: 50%; transform: translate(-50%, -50%) scale(.12);
-            border: 1.5px solid rgba(133,190,255,.72);
-            box-shadow: 0 0 18px rgba(70,145,255,.20), inset 0 0 18px rgba(70,145,255,.08);
-            background: radial-gradient(circle, rgba(83,151,255,.13) 0%, rgba(83,151,255,.035) 48%, transparent 72%);
-            opacity: 0; animation: centreWave 5.2s ease-out infinite;
-        }}
-        .welcome-ripple-layer span:nth-child(2) {{ animation-delay: 1.3s; border-color: rgba(175,143,255,.68); }}
-        .welcome-ripple-layer span:nth-child(3) {{ animation-delay: 2.6s; border-color: rgba(115,194,255,.70); }}
-        .welcome-ripple-layer span:nth-child(4) {{ animation-delay: 3.9s; border-color: rgba(255,255,255,.54); }}
-        @keyframes centreWave {{
-            0% {{ transform: translate(-50%, -50%) scale(.12); opacity: 0; border-width: 2px; }}
-            9% {{ opacity: .78; }}
-            58% {{ opacity: .34; }}
-            100% {{ transform: translate(-50%, -50%) scale(5.2); opacity: 0; border-width: 1px; }}
-        }}
-        .welcome-energy-orb {{
-            position: absolute; z-index: 0; pointer-events: none; border-radius: 50%;
-            width: 230px; height: 230px; filter: blur(38px); opacity: .34;
-            background: radial-gradient(circle, rgba(39,133,255,.9), rgba(39,133,255,0) 68%);
-            animation: orbDrift 8s ease-in-out infinite alternate;
-        }}
-        .welcome-energy-orb.orb-left {{ left: -75px; top: 38%; }}
-        .welcome-energy-orb.orb-right {{ right: -65px; top: 8%; width: 280px; height: 280px; background: radial-gradient(circle, rgba(164,78,255,.75), rgba(164,78,255,0) 70%); animation-delay: -4s; }}
-        .welcome-content {{ position: relative; z-index: 2; }}
+        .welcome-content {{ position: relative; z-index: 2; animation: riseIn 1s .15s both; }}
         .welcome-logo {{
             display: block; width: min(265px, 58vw); height: auto;
             max-height: 100px; object-fit: contain; margin: 0 auto 34px;
@@ -5020,25 +4983,23 @@ if not st.session_state.welcome_intro_complete:
         .welcome-kicker {{ color: #8BB8FF; font-size: .78rem; letter-spacing: .22em; font-weight: 800; text-transform: uppercase; margin-bottom: 18px; }}
         .welcome-title {{ color: #fff; font-size: clamp(2rem, 5vw, 3.65rem); font-weight: 900; letter-spacing: -.045em; line-height: 1.08; margin: 0; }}
         .welcome-subtitle {{ color: #C8D8FF; font-size: 1.05rem; margin-top: 16px; }}
-        .welcome-line {{ width: 150px; height: 4px; margin: 28px auto 0; border-radius: 9px; background: linear-gradient(90deg,#087BFF,#7A54E8,#FF3042); background-size: 100% 100%; }}
-        .welcome-spark {{ font-size: 2.3rem; margin-bottom: 18px;  }}
+        .welcome-line {{ width: 150px; height: 4px; margin: 28px auto 0; border-radius: 9px; background: linear-gradient(90deg,#087BFF,#7A54E8,#FF3042); }}
+        .welcome-spark {{ font-size: 2.3rem; margin-bottom: 18px; }}
         @keyframes welcomeFadeIn {{ from {{opacity:0; transform:scale(.985)}} to {{opacity:1; transform:scale(1)}} }}
-        @keyframes welcomeBreath {{ 0%,100% {{ box-shadow:0 25px 80px rgba(0,0,0,.24); border-color:rgba(170,198,255,.24); }} 50% {{ box-shadow:0 32px 96px rgba(32,105,255,.24), 0 0 34px rgba(120,165,255,.10); border-color:rgba(190,215,255,.38); }} }}
+        
         @keyframes riseIn {{ from {{opacity:0; transform:translateY(22px)}} to {{opacity:1; transform:translateY(0)}} }}
-        @keyframes orbitBreath {{ 0%,100% {{ transform:scale(.985); opacity:.30; }} 50% {{ transform:scale(1.025); opacity:.52; }} }}
-        @keyframes welcomeLightSweep {{
-            0% {{ left:-58%; opacity:0; }}
-            12% {{ opacity:.9; }}
-            48% {{ opacity:.72; }}
-            68% {{ opacity:0; }}
-            100% {{ left:128%; opacity:0; }}
+        @keyframes orbitBreath {{
+            0%,100% {{ transform:translate(-50%, -50%) scale(.94); opacity:.30; border-color:rgba(160,195,255,.11); }}
+            50% {{ transform:translate(-50%, -50%) scale(1.035); opacity:.72; border-color:rgba(190,215,255,.26); }}
         }}
-        @keyframes orbDrift {{ 0% {{ transform:translate3d(-18px,12px,0) scale(.82); opacity:.18; }} 100% {{ transform:translate3d(55px,-28px,0) scale(1.22); opacity:.48; }} }}
-        @keyframes lineFlow {{ from {{background-position:0 0}} to {{background-position:200% 0}} }}
-        @keyframes sparkFloat {{ 0%,100% {{transform:translateY(0) rotate(-8deg)}} 50% {{transform:translateY(-8px) rotate(8deg)}} }}
+        @keyframes orbitWave {{
+            0%,100% {{ transform:translate(-50%, -50%) scale(.91); opacity:.16; }}
+            50% {{ transform:translate(-50%, -50%) scale(1.045); opacity:.48; }}
+        }}
         /* Silver glass CTA, positioned below the welcome panel. */
         .st-key-enter_welcome_dashboard {{
             display: flex; justify-content: center; margin-top: 16px;
+            animation: riseIn .8s .35s both;
         }}
         .st-key-enter_welcome_dashboard button {{
             width: min(360px, 82vw); min-height: 54px;
@@ -5062,7 +5023,7 @@ if not st.session_state.welcome_intro_complete:
             .welcome-screen {{ min-height: calc(100vh - 10rem); padding: 34px 18px; }}
             .welcome-logo {{ width: min(220px, 60vw); margin-bottom: 26px; }}
         }}
-        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen:before,.welcome-screen:after {{{{ animation:none !important; }}}} }}}}
+        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.st-key-enter_welcome_dashboard {{{{ animation:none !important; }}}} }}}}
         </style>
         <div class="welcome-screen">
           <div class="welcome-content">
