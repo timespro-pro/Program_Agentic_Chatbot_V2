@@ -5049,8 +5049,8 @@ if not st.session_state.welcome_intro_complete:
         """,
         unsafe_allow_html=True,
     )
-    # Futuristic coding ambience: a restrained digital synth bed with sequenced data-like tones.
-    # Audio is generated locally in the browser and starts only after an explicit click.
+    # Original deep-focus electronic ambience: warm analog pads, restrained pulse, and subtle digital texture.
+    # Inspired by broad coding/deep-work genres, not a recreation of any specific track.
     components.html(
         """<!doctype html>
         <html><head><style>
@@ -5067,65 +5067,71 @@ if not st.session_state.welcome_intro_complete:
           <script>
           (()=>{
             const button=document.getElementById('soundToggle');
-            let ctx=null, master=null, started=false, muted=true, sequenceTimer=null;
+            let ctx=null,master=null,started=false,muted=true,loopTimer=null;
             function startSound(){
               const AC=window.AudioContext||window.webkitAudioContext;
               if(!AC){button.textContent='Audio unavailable';return;}
               ctx=new AC();
-              master=ctx.createGain(); master.gain.value=0; master.connect(ctx.destination);
+              master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
 
-              // Clean, low electronic foundation with a gently moving filter.
-              const foundation=ctx.createGain(); foundation.gain.value=.55;
-              const lowpass=ctx.createBiquadFilter(); lowpass.type='lowpass'; lowpass.frequency.value=720; lowpass.Q.value=.55;
-              foundation.connect(lowpass); lowpass.connect(master);
-              [55,82.41,110].forEach((hz,i)=>{
-                const osc=ctx.createOscillator(), gain=ctx.createGain();
-                osc.type=i===0?'sine':'triangle'; osc.frequency.value=hz; osc.detune.value=i===1?3:-2;
-                gain.gain.value=[.12,.045,.022][i]; osc.connect(gain); gain.connect(foundation); osc.start();
+              // Wide, warm pad: slow chord changes rather than bright game-like note sequences.
+              const padBus=ctx.createGain();padBus.gain.value=.34;
+              const padFilter=ctx.createBiquadFilter();padFilter.type='lowpass';padFilter.frequency.value=950;padFilter.Q.value=.45;
+              padBus.connect(padFilter);padFilter.connect(master);
+              const chords=[
+                [110,130.81,164.81,196],       // A minor 7
+                [87.31,110,130.81,164.81],    // F major colour
+                [98,123.47,146.83,185],       // G suspended colour
+                [73.42,110,146.83,174.61]    // D minor colour
+              ];
+              const voices=[];
+              chords[0].forEach((hz,i)=>{
+                const osc=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();
+                osc.type=i===0?'triangle':'sawtooth';osc.frequency.value=hz;osc.detune.value=(i-1.5)*3;
+                lp.type='lowpass';lp.frequency.value=420+i*115;lp.Q.value=.35;
+                g.gain.value=[.18,.075,.055,.035][i];osc.connect(lp);lp.connect(g);g.connect(padBus);osc.start();
+                voices.push(osc);
               });
-              const filterLfo=ctx.createOscillator(), filterDepth=ctx.createGain();
-              filterLfo.frequency.value=.075; filterDepth.gain.value=260;
-              filterLfo.connect(filterDepth); filterDepth.connect(lowpass.frequency); filterLfo.start();
-
-              // A quiet, clock-like arpeggio: precise digital notes, without a drum beat.
-              const scale=[220,261.63,329.63,392,440,523.25,659.25,523.25,392,329.63,261.63,329.63];
-              let step=0, next=ctx.currentTime+.35;
-              function ping(freq,when){
-                const osc=ctx.createOscillator(), amp=ctx.createGain(), shimmer=ctx.createBiquadFilter();
-                osc.type='triangle'; osc.frequency.setValueAtTime(freq,when);
-                osc.frequency.exponentialRampToValueAtTime(freq*1.006,when+.42);
-                shimmer.type='bandpass'; shimmer.frequency.value=Math.min(freq*2.8,2400); shimmer.Q.value=1.2;
-                amp.gain.setValueAtTime(.0001,when); amp.gain.exponentialRampToValueAtTime(.018,when+.025);
-                amp.gain.exponentialRampToValueAtTime(.0001,when+.72);
-                osc.connect(shimmer); shimmer.connect(amp); amp.connect(master);
-                osc.start(when); osc.stop(when+.76);
+              let chordIndex=0;
+              function changeChord(){
+                const now=ctx.currentTime;chordIndex=(chordIndex+1)%chords.length;
+                voices.forEach((osc,i)=>osc.frequency.setTargetAtTime(chords[chordIndex][i],now,2.8));
+                loopTimer=window.setTimeout(changeChord,8500);
               }
-              function sequence(){
+              loopTimer=window.setTimeout(changeChord,8500);
+
+              // Deep, soft sub pulse and a very restrained off-beat texture; no arcade bleeps or melody.
+              const bass=ctx.createOscillator(),bassGain=ctx.createGain(),bassLP=ctx.createBiquadFilter();
+              bass.type='sine';bass.frequency.value=55;bassGain.gain.value=.0001;
+              bassLP.type='lowpass';bassLP.frequency.value=125;
+              bass.connect(bassLP);bassLP.connect(bassGain);bassGain.connect(master);bass.start();
+              let beat=0;
+              function pulse(){
                 if(!ctx||ctx.state==='closed')return;
-                const now=ctx.currentTime;
-                while(next<now+1.5){
-                  const hz=scale[step%scale.length]*(step%4===3?2:1);
-                  ping(hz,next);
-                  // Occasional very soft upper data sparkle, offset from the main note.
-                  if(step%4===1)ping(hz*2,next+.09);
-                  step++; next+=.48;
-                }
-                sequenceTimer=window.setTimeout(sequence,250);
+                const now=ctx.currentTime,root=chords[chordIndex][0]/2;
+                bass.frequency.setTargetAtTime(root,now,.04);
+                bassGain.gain.cancelScheduledValues(now);bassGain.gain.setValueAtTime(.0001,now);
+                bassGain.gain.exponentialRampToValueAtTime(beat%4===0?.095:.048,now+.035);
+                bassGain.gain.exponentialRampToValueAtTime(.0001,now+.42);
+                beat++;loopTimer=window.setTimeout(pulse,beat%2===0?920:1080);
               }
-              sequence();
+              pulse();
 
-              // Slow stereo-like spatial movement is created with subtle alternating harmonic emphasis.
-              const pulse=ctx.createOscillator(), pulseGain=ctx.createGain();
-              pulse.frequency.value=.11; pulseGain.gain.value=.008;
-              pulse.connect(pulseGain); pulseGain.connect(foundation.gain); pulse.start();
+              // Quiet filtered air/noise gives the mix a soft, spacious late-night studio texture.
+              const buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);
+              for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.22;
+              const noise=ctx.createBufferSource(),noiseFilter=ctx.createBiquadFilter(),noiseGain=ctx.createGain();
+              noise.buffer=buffer;noise.loop=true;noiseFilter.type='lowpass';noiseFilter.frequency.value=620;
+              noiseGain.gain.value=.012;noise.connect(noiseFilter);noiseFilter.connect(noiseGain);noiseGain.connect(master);noise.start();
+              const drift=ctx.createOscillator(),driftGain=ctx.createGain();drift.frequency.value=.035;driftGain.gain.value=190;
+              drift.connect(driftGain);driftGain.connect(noiseFilter.frequency);drift.start();
               started=true;
             }
             button.addEventListener('click',async()=>{
-              if(!started)startSound();
-              if(!ctx)return;
-              await ctx.resume(); muted=!muted;
+              if(!started)startSound();if(!ctx)return;
+              await ctx.resume();muted=!muted;
               master.gain.cancelScheduledValues(ctx.currentTime);
-              master.gain.setTargetAtTime(muted?0:.2,ctx.currentTime,1.4);
+              master.gain.setTargetAtTime(muted?0:.24,ctx.currentTime,2.2);
               button.textContent=muted?'♫ Enable ambience':'♫ Mute ambience';
               button.setAttribute('aria-pressed',String(!muted));
             });
