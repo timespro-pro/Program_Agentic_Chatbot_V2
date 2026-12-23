@@ -5162,12 +5162,17 @@ ui_sound_component = r"""<!doctype html>
 (()=>{
   try {
     const doc = window.parent.document;
-    if (doc.getElementById('timespro-ui-sound-toggle')) return;
     const win = window.parent;
+    // Keep one persistent sound controller in the parent page across Streamlit reruns.
+    if (win.__timesproUiSoundController && win.__timesproUiSoundController.installed) {
+      win.__timesproUiSoundController.refresh();
+      return;
+    }
     let enabled = true;
     try { enabled = win.sessionStorage.getItem('timespro_ui_sounds') !== 'off'; } catch(e) {}
     let audioCtx = null;
     let lastPlayed = 0;
+    let installed = false;
 
     const toggle = doc.createElement('button');
     toggle.id = 'timespro-ui-sound-toggle';
@@ -5259,20 +5264,6 @@ ui_sound_component = r"""<!doctype html>
 
     // Click feedback covers buttons, page navigation, dialog actions, preview,
     // menu open/close, and custom widget surfaces.
-    doc.addEventListener('click', (event) => {
-      if (!enabled || event.target.closest('#timespro-ui-sound-toggle')) return;
-      const target = event.target.closest(interactiveSelector);
-      if (!target) return;
-      const isFilter = target.matches(
-        'select,input,textarea,label,[role="option"],[role="combobox"],'+
-        '[role="checkbox"],[role="radio"],[data-baseweb="select"],'+
-        '[data-testid*="stSelectbox"],[data-testid*="stMultiSelect"],'+
-        '[data-testid*="stCheckbox"],[data-testid*="stRadio"],'+
-        '[data-testid*="stToggle"],[data-testid*="stDateInput"],[data-testid*="stSlider"]'
-      );
-      play(isFilter ? 'filter' : 'tap');
-    }, true);
-
     // Some controls (especially native inputs) commit on change rather than
     // click. Keep a short de-duplication window in play() for a single action.
     doc.addEventListener('change', (event) => {
@@ -5283,6 +5274,16 @@ ui_sound_component = r"""<!doctype html>
       )) play('filter');
     }, true);
     setToggle();
+    // Pointerdown gives immediate feedback and is a reliable user-activation
+    // gesture for resuming WebAudio after Streamlit page rerenders.
+    doc.addEventListener('pointerdown', (event) => {
+      if (!enabled || event.target.closest('#timespro-ui-sound-toggle')) return;
+      const target = event.target.closest(interactiveSelector);
+      if (!target) return;
+      const isFilter = target.matches('select,input,textarea,label,[role=option],[role=combobox],[role=checkbox],[role=radio],[data-baseweb=select],[data-testid*=stSelectbox],[data-testid*=stMultiSelect],[data-testid*=stCheckbox],[data-testid*=stRadio],[data-testid*=stToggle],[data-testid*=stDateInput],[data-testid*=stSlider]');
+      play(isFilter ? 'filter' : 'tap');
+    }, true);
+    win.__timesproUiSoundController = { installed: true, refresh: () => { setToggle(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{}); } };
   } catch (e) { /* Keep the app usable if browser audio is unavailable. */ }
 })();
 </script></body></html>"""
