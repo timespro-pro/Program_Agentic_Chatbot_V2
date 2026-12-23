@@ -5049,63 +5049,90 @@ if not st.session_state.welcome_intro_complete:
         """,
         unsafe_allow_html=True,
     )
-    # Procedural cosmic ambience: generated locally in the browser with Web Audio.
-    # Audio starts only after an explicit click, in line with browser autoplay rules.
+    # Ethereal space ambience: a slow, luminous synth pad with soft celestial chimes.
+    # Audio is generated locally in the browser and starts only after an explicit click.
     components.html(
         """<!doctype html>
         <html><head><style>
           html,body{margin:0;background:transparent;overflow:hidden;font-family:Arial,sans-serif}
           .sound-wrap{height:54px;display:flex;justify-content:flex-end;align-items:center;padding-right:8px;box-sizing:border-box}
-          button{border:1px solid rgba(205,220,255,.42);border-radius:999px;padding:10px 16px;
-            color:#eef4ff;background:rgba(16,37,91,.55);backdrop-filter:blur(14px);
-            box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 5px 18px rgba(0,0,0,.16);
+          button{border:1px solid rgba(205,220,255,.46);border-radius:999px;padding:10px 16px;
+            color:#f1f5ff;background:rgba(16,37,91,.58);backdrop-filter:blur(14px);
+            box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 18px rgba(0,0,0,.17);
             cursor:pointer;font-size:13px;letter-spacing:.2px;transition:all .25s ease}
-          button:hover{background:rgba(48,76,145,.72);border-color:rgba(225,235,255,.72);transform:translateY(-1px)}
-          button:focus-visible{outline:2px solid #9fc4ff;outline-offset:3px}
+          button:hover{background:rgba(48,76,145,.76);border-color:rgba(225,235,255,.76);transform:translateY(-1px)}
+          button:focus-visible{outline:2px solid #b8d7ff;outline-offset:3px}
         </style></head><body>
           <div class="sound-wrap"><button id="soundToggle" type="button" aria-pressed="false">♫ Enable ambience</button></div>
           <script>
           (()=>{
             const button=document.getElementById('soundToggle');
-            let ctx=null, master=null, started=false, muted=true, nodes=[];
-            function makeTone(freq, type, volume, detune=0){
-              const osc=ctx.createOscillator(), gain=ctx.createGain();
-              osc.type=type; osc.frequency.value=freq; osc.detune.value=detune;
-              gain.gain.value=volume; osc.connect(gain); gain.connect(master); osc.start();
-              nodes.push(osc,gain); return osc;
-            }
+            let ctx=null, master=null, started=false, muted=true;
+            const active=[];
+            const add=(node)=>{active.push(node);return node;};
             function startSound(){
               const AC=window.AudioContext||window.webkitAudioContext;
-              if(!AC) {button.textContent='Audio unavailable'; return;}
-              ctx=new AC(); master=ctx.createGain(); master.gain.value=0; master.connect(ctx.destination);
-              const low=ctx.createBiquadFilter(); low.type='lowpass'; low.frequency.value=720; low.Q.value=.55;
-              const pad=ctx.createGain(); pad.gain.value=.52; low.connect(pad); pad.connect(master);
-              [55,82.41,110,164.81].forEach((f,i)=>{
-                const o=ctx.createOscillator(), g=ctx.createGain();
-                o.type=i===3?'sine':'triangle'; o.frequency.value=f; o.detune.value=(i-1.5)*4;
-                g.gain.value=[.13,.075,.045,.025][i]; o.connect(g); g.connect(low); o.start(); nodes.push(o,g);
+              if(!AC){button.textContent='Audio unavailable';return;}
+              ctx=new AC();
+              master=ctx.createGain(); master.gain.value=0; master.connect(ctx.destination);
+
+              // Warm, wide-feeling harmonic bed: open fifths and gentle suspended tones.
+              const bed=ctx.createGain(); bed.gain.value=.72;
+              const filter=ctx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=1150; filter.Q.value=.35;
+              bed.connect(filter); filter.connect(master);
+              const chord=[
+                {f:110, v:.105, d:-5}, {f:164.81,v:.070,d:4},
+                {f:220,v:.045,d:-3}, {f:329.63,v:.025,d:5},
+                {f:440,v:.012,d:-7}
+              ];
+              chord.forEach((t,i)=>{
+                const o=add(ctx.createOscillator()), g=add(ctx.createGain());
+                o.type=i<2?'sine':'triangle'; o.frequency.value=t.f; o.detune.value=t.d;
+                g.gain.value=t.v; o.connect(g); g.connect(bed); o.start();
               });
-              // Slow breathing modulation of the ambient pad.
-              const lfo=ctx.createOscillator(), lfoGain=ctx.createGain();
-              lfo.frequency.value=.075; lfoGain.gain.value=150;
-              lfo.connect(lfoGain); lfoGain.connect(low.frequency); lfo.start(); nodes.push(lfo,lfoGain);
-              // A soft, filtered shimmer layer, gently moving through the stereo field.
-              const shimmer=ctx.createOscillator(), shimmerGain=ctx.createGain(), shimmerFilter=ctx.createBiquadFilter();
-              shimmer.type='sine'; shimmer.frequency.value=392; shimmerGain.gain.value=.012;
-              shimmerFilter.type='lowpass'; shimmerFilter.frequency.value=1250;
-              shimmer.connect(shimmerFilter); shimmerFilter.connect(shimmerGain); shimmerGain.connect(master); shimmer.start();
-              const shimmerLfo=ctx.createOscillator(), shimmerDepth=ctx.createGain();
-              shimmerLfo.frequency.value=.11; shimmerDepth.gain.value=.008;
-              shimmerLfo.connect(shimmerDepth); shimmerDepth.connect(shimmerGain.gain); shimmerLfo.start();
-              nodes.push(shimmer,shimmerGain,shimmerFilter,shimmerLfo,shimmerDepth);
+
+              // Slow, overlapping filter and volume breaths keep the sound alive, not rhythmic.
+              const breath=add(ctx.createOscillator()), breathGain=add(ctx.createGain());
+              breath.frequency.value=.045; breathGain.gain.value=420;
+              breath.connect(breathGain); breathGain.connect(filter.frequency); breath.start();
+              const swell=add(ctx.createOscillator()), swellGain=add(ctx.createGain());
+              swell.frequency.value=.055; swellGain.gain.value=.018;
+              swell.connect(swellGain); swellGain.connect(bed.gain); swell.start();
+
+              // Sparse glassy chimes, softly drifting in pitch and fading into the pad.
+              function chime(freq, when, duration, volume){
+                const o=ctx.createOscillator(), g=ctx.createGain(), tone=ctx.createBiquadFilter();
+                o.type='sine'; o.frequency.setValueAtTime(freq,when);
+                o.frequency.exponentialRampToValueAtTime(freq*1.003,when+duration);
+                tone.type='lowpass'; tone.frequency.value=2600;
+                g.gain.setValueAtTime(.0001,when);
+                g.gain.exponentialRampToValueAtTime(volume,when+.8);
+                g.gain.exponentialRampToValueAtTime(.0001,when+duration);
+                o.connect(tone); tone.connect(g); g.connect(master);
+                o.start(when); o.stop(when+duration+.1);
+              }
+              // A gentle repeating constellation of high notes; no beat or percussion.
+              const notes=[659.25,783.99,987.77,880,739.99,1046.5,783.99,587.33];
+              let next=ctx.currentTime+1.2, noteIndex=0;
+              const schedule=()=>{
+                if(!ctx||ctx.state==='closed')return;
+                const now=ctx.currentTime;
+                while(next<now+12){
+                  const f=notes[noteIndex%notes.length];
+                  chime(f,next,7.5,.012+(noteIndex%3)*.002);
+                  noteIndex++; next+=4.1+(noteIndex%3)*1.25;
+                }
+                window.setTimeout(schedule,1800);
+              };
+              schedule();
               started=true;
             }
             button.addEventListener('click',async()=>{
-              if(!started) startSound();
-              if(!ctx) return;
+              if(!started)startSound();
+              if(!ctx)return;
               await ctx.resume(); muted=!muted;
               master.gain.cancelScheduledValues(ctx.currentTime);
-              master.gain.setTargetAtTime(muted?0:.32,ctx.currentTime,.9);
+              master.gain.setTargetAtTime(muted?0:.24,ctx.currentTime,2.2);
               button.textContent=muted?'♫ Enable ambience':'♫ Mute ambience';
               button.setAttribute('aria-pressed',String(!muted));
             });
