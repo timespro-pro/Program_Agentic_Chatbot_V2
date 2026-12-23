@@ -5155,6 +5155,109 @@ if not st.session_state.welcome_intro_complete:
     st.stop()
 
 
+# Global Apple-inspired UI sound layer. It is injected only in the dashboard,
+# independently of the welcome-screen music control.
+ui_sound_component = r"""<!doctype html>
+<html><body style="margin:0;background:transparent"><script>
+(()=>{
+  try {
+    const doc = window.parent.document;
+    if (doc.getElementById('timespro-ui-sound-toggle')) return;
+    const win = window.parent;
+    let enabled = true;
+    try { enabled = win.sessionStorage.getItem('timespro_ui_sounds') !== 'off'; } catch(e) {}
+    let audioCtx = null;
+    let lastPlayed = 0;
+
+    const toggle = doc.createElement('button');
+    toggle.id = 'timespro-ui-sound-toggle';
+    toggle.type = 'button';
+    toggle.setAttribute('aria-label', enabled ? 'Turn interface sounds off' : 'Turn interface sounds on');
+    toggle.title = enabled ? 'Interface sounds on' : 'Interface sounds off';
+    toggle.innerHTML = enabled
+      ? '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/></svg>';
+    Object.assign(toggle.style, {
+      position:'fixed', right:'22px', top:'78px', zIndex:'999999', width:'42px', height:'42px',
+      display:'grid', placeItems:'center', borderRadius:'50%', cursor:'pointer',
+      color:'#eef4ff', background:'rgba(13,29,65,.66)',
+      border:'1px solid rgba(196,216,255,.42)',
+      boxShadow:'0 5px 18px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.12)',
+      backdropFilter:'blur(14px)', WebkitBackdropFilter:'blur(14px)',
+      transition:'transform .2s ease, background .2s ease, box-shadow .2s ease'
+    });
+    toggle.innerHTML = toggle.innerHTML;
+    const iconStyle = doc.createElement('style');
+    iconStyle.textContent = '#timespro-ui-sound-toggle svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#timespro-ui-sound-toggle:hover{transform:scale(1.07);background:rgba(40,65,112,.82)!important;box-shadow:0 0 18px rgba(139,184,255,.22)}';
+    doc.head.appendChild(iconStyle);
+    doc.body.appendChild(toggle);
+
+    function setToggle() {
+      toggle.innerHTML = enabled
+        ? '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>'
+        : '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/></svg>';
+      toggle.title = enabled ? 'Interface sounds on' : 'Interface sounds off';
+      toggle.setAttribute('aria-label', enabled ? 'Turn interface sounds off' : 'Turn interface sounds on');
+    }
+    function getContext() {
+      if (!audioCtx) {
+        const Ctx = win.AudioContext || win.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+      return audioCtx;
+    }
+    function tone(freq, start, duration, gain, type='sine') {
+      const ctx = getContext(); if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const amp = ctx.createGain();
+      osc.type = type; osc.frequency.setValueAtTime(freq, start);
+      amp.gain.setValueAtTime(0.0001, start);
+      amp.gain.exponentialRampToValueAtTime(gain, start + 0.008);
+      amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(amp); amp.connect(ctx.destination);
+      osc.start(start); osc.stop(start + duration + 0.02);
+    }
+    function play(kind) {
+      if (!enabled) return;
+      const nowMs = Date.now();
+      if (nowMs - lastPlayed < 65) return;
+      lastPlayed = nowMs;
+      const ctx = getContext(); if (!ctx) return;
+      const t = ctx.currentTime + 0.004;
+      // Soft, rounded iOS-like glass taps; deliberately quiet and very brief.
+      if (kind === 'filter') {
+        tone(1046.5, t, .075, .018);
+        tone(1568, t + .018, .085, .009);
+      } else {
+        tone(740, t, .065, .016);
+        tone(1108.7, t + .014, .075, .008);
+      }
+    }
+    toggle.addEventListener('click', (event) => {
+      event.preventDefault(); event.stopPropagation();
+      enabled = !enabled;
+      try { win.sessionStorage.setItem('timespro_ui_sounds', enabled ? 'on' : 'off'); } catch(e) {}
+      setToggle();
+      if (enabled) play('tap');
+    });
+    doc.addEventListener('click', (event) => {
+      if (!enabled || event.target.closest('#timespro-ui-sound-toggle')) return;
+      const target = event.target.closest('button,[role="button"],[role="option"],[role="tab"],summary');
+      if (target) play('tap');
+    }, true);
+    doc.addEventListener('change', (event) => {
+      if (!enabled) return;
+      const target = event.target;
+      if (target && (target.matches('select,input[type="checkbox"],input[type="radio"]') || target.getAttribute('role') === 'combobox')) play('filter');
+    }, true);
+    setToggle();
+  } catch (e) { /* Keep the app usable if browser audio is unavailable. */ }
+})();
+</script></body></html>"""
+components.html(ui_sound_component, height=0, scrolling=False)
+
+
 # A one-time reveal animation runs immediately after the welcome screen closes.
 # Streamlit still performs its normal rerun, but the user sees a smooth fade
 # instead of an abrupt visual replacement.
