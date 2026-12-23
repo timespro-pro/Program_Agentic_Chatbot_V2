@@ -5007,21 +5007,23 @@ if not st.session_state.welcome_intro_complete:
             0%, 100% {{ transform:translateY(0) rotate(-5deg) scale(1); filter:drop-shadow(0 0 5px rgba(170,205,255,.35)); }}
             50% {{ transform:translateY(-9px) rotate(5deg) scale(1.16); filter:drop-shadow(0 0 15px rgba(170,205,255,.95)); }}
         }}
-        /* Raised CTA with a subtle dark-red fill and breathing glow. */
+        /* Dark-red CTA with a visible, continuously breathing glow. */
         @keyframes experienceButtonGlow {{
             0%, 100% {{
-                background: linear-gradient(135deg, rgba(91,12,31,.62), rgba(43,10,29,.72));
-                box-shadow: inset 0 1px 0 rgba(255,220,228,.16), 0 8px 24px rgba(0,0,0,.24), 0 0 10px rgba(190,28,65,.12);
-                border-color: rgba(219,105,129,.48);
+                background-color: rgba(83, 8, 28, .88);
+                box-shadow: inset 0 1px 0 rgba(255,220,228,.18), 0 5px 16px rgba(0,0,0,.24), 0 0 9px rgba(210,25,67,.24);
+                border-color: rgba(230,105,135,.62);
+                filter: brightness(.94);
             }}
             50% {{
-                background: linear-gradient(135deg, rgba(119,17,41,.78), rgba(55,10,32,.82));
-                box-shadow: inset 0 1px 0 rgba(255,220,228,.24), 0 10px 28px rgba(0,0,0,.27), 0 0 25px rgba(220,35,78,.32), 0 0 42px rgba(174,24,62,.16);
-                border-color: rgba(255,142,164,.72);
+                background-color: rgba(125, 13, 42, .96);
+                box-shadow: inset 0 1px 0 rgba(255,225,233,.28), 0 8px 22px rgba(0,0,0,.28), 0 0 24px rgba(235,35,83,.62), 0 0 44px rgba(190,20,65,.34);
+                border-color: rgba(255,150,174,.92);
+                filter: brightness(1.12);
             }}
         }}
         .st-key-enter_welcome_dashboard {{
-            display: flex; justify-content: center; margin-top: -34px;
+            display: flex; justify-content: center; margin-top: -76px;
             position: relative; z-index: 25;
             animation: riseIn .8s .35s both;
         }}
@@ -5029,19 +5031,19 @@ if not st.session_state.welcome_intro_complete:
             width: min(360px, 82vw); min-height: 54px;
             color: #FFF8FA !important; font-weight: 750 !important;
             letter-spacing: .01em;
-            background: linear-gradient(135deg, rgba(91,12,31,.62), rgba(43,10,29,.72)) !important;
-            border: 1px solid rgba(219,105,129,.48) !important;
-            border-top-color: rgba(255,190,204,.65) !important;
+            background: rgba(103, 10, 34, .92) !important;
+            border: 1px solid rgba(230,105,135,.72) !important;
+            border-top-color: rgba(255,190,204,.78) !important;
             border-radius: 16px !important;
-            animation: experienceButtonGlow 3.2s ease-in-out infinite;
+            animation: experienceButtonGlow 2.6s ease-in-out infinite !important;
             backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
             transition: transform .22s ease, filter .22s ease;
         }}
         .st-key-enter_welcome_dashboard button:hover {{
             transform: translateY(-3px) scale(1.015);
-            filter: brightness(1.13);
-            box-shadow: 0 12px 34px rgba(0,0,0,.3), 0 0 30px rgba(230,42,88,.38) !important;
-            border-color: rgba(255,166,185,.88) !important;
+            filter: brightness(1.16) !important;
+            box-shadow: 0 12px 34px rgba(0,0,0,.3), 0 0 32px rgba(235,35,83,.65) !important;
+            border-color: rgba(255,166,185,.96) !important;
         }}
         @media (max-width: 640px) {{
             .welcome-screen {{ min-height: calc(100vh - 10rem); padding: 34px 18px; }}
