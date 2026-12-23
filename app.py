@@ -2732,6 +2732,120 @@ textarea::placeholder {{
     unsafe_allow_html=True,
 )
 
+# Theme-aware compatibility layer for native Streamlit/BaseWeb elements.
+# Values are recomputed from the app's own theme toggle on every rerun.
+st.markdown(
+    f"""
+    <style>
+    :root {{
+      color-scheme: {"dark" if st.session_state.dark_mode else "light"};
+      --tp-text: {TEXT};
+      --tp-muted: {TEXT_SECONDARY};
+      --tp-surface: {CARD_BACKGROUND};
+      --tp-input: {INPUT_BACKGROUND};
+      --tp-border: {INPUT_BORDER};
+    }}
+
+    /* Main text and headings */
+    html body [data-testid="stApp"] [data-testid="stMarkdownContainer"],
+    html body [data-testid="stApp"] [data-testid="stMarkdownContainer"] p,
+    html body [data-testid="stApp"] [data-testid="stMarkdownContainer"] li,
+    html body [data-testid="stApp"] [data-testid="stMarkdownContainer"] blockquote,
+    html body [data-testid="stApp"] [data-testid="stCaptionContainer"],
+    html body [data-testid="stApp"] [data-testid="stWidgetLabel"],
+    html body [data-testid="stApp"] [data-testid="stWidgetLabel"] p,
+    html body [data-testid="stApp"] label,
+    html body [data-testid="stApp"] label p,
+    html body [data-testid="stApp"] [data-testid="stMetricLabel"],
+    html body [data-testid="stApp"] [data-testid="stMetricLabel"] *,
+    html body [data-testid="stApp"] [data-testid="stMetricValue"],
+    html body [data-testid="stApp"] [data-testid="stMetricDelta"] {{
+      color: var(--tp-text) !important;
+    }}
+
+    html body [data-testid="stApp"] [data-testid="stCaptionContainer"],
+    html body [data-testid="stApp"] [data-testid="stCaptionContainer"] *,
+    html body [data-testid="stApp"] small {{
+      color: var(--tp-muted) !important;
+    }}
+
+    /* Inputs, select boxes, multiselects, date/time and number fields */
+    html body [data-testid="stApp"] input,
+    html body [data-testid="stApp"] textarea,
+    html body [data-testid="stApp"] [data-baseweb="select"] input,
+    html body [data-testid="stApp"] [data-baseweb="select"] [role="combobox"],
+    html body [data-testid="stApp"] [data-baseweb="input"] > div,
+    html body [data-testid="stApp"] [data-baseweb="textarea"] > div {{
+      color: var(--tp-text) !important;
+      caret-color: var(--tp-text) !important;
+    }}
+
+    html body [data-testid="stApp"] input::placeholder,
+    html body [data-testid="stApp"] textarea::placeholder {{
+      color: var(--tp-muted) !important;
+      opacity: .85 !important;
+    }}
+
+    html body [data-testid="stApp"] [data-baseweb="select"] [class*="singleValue"],
+    html body [data-testid="stApp"] [data-baseweb="select"] [class*="multiValue"],
+    html body [data-testid="stApp"] [data-baseweb="select"] [class*="placeholder"] {{
+      color: var(--tp-text) !important;
+    }}
+
+    /* Tabs, expanders, popovers and buttons */
+    html body [data-testid="stApp"] [role="tab"],
+    html body [data-testid="stApp"] [data-testid="stExpander"] summary,
+    html body [data-testid="stApp"] [data-testid="stExpander"] summary *,
+    html body [data-testid="stApp"] [data-testid="stPopover"] button,
+    html body [data-testid="stApp"] [data-testid="stButton"] button {{
+      color: var(--tp-text) !important;
+    }}
+
+    /* Portaled BaseWeb menus render outside the app root */
+    [data-baseweb="popover"],
+    [data-baseweb="popover"] > div,
+    [data-baseweb="menu"],
+    [role="listbox"],
+    [role="menu"] {{
+      color: var(--tp-text) !important;
+      background-color: {"#10234A" if st.session_state.dark_mode else "#FFFFFF"} !important;
+      border-color: var(--tp-border) !important;
+    }}
+    [data-baseweb="popover"] [role="option"],
+    [data-baseweb="menu"] [role="option"],
+    [role="listbox"] [role="option"],
+    [role="menu"] [role="menuitem"] {{
+      color: var(--tp-text) !important;
+    }}
+    [data-baseweb="popover"] [role="option"]:hover,
+    [data-baseweb="menu"] [role="option"]:hover,
+    [role="listbox"] [role="option"]:hover,
+    [role="menu"] [role="menuitem"]:hover {{
+      background-color: {"rgba(112,155,245,.22)" if st.session_state.dark_mode else "rgba(35,91,190,.10)"} !important;
+    }}
+
+    /* Dataframes and native tables */
+    html body [data-testid="stApp"] [data-testid="stDataFrame"],
+    html body [data-testid="stApp"] [data-testid="stTable"],
+    html body [data-testid="stApp"] table {{
+      color: var(--tp-text) !important;
+    }}
+    html body [data-testid="stApp"] [data-testid="stDataFrame"] *,
+    html body [data-testid="stApp"] [data-testid="stTable"] *,
+    html body [data-testid="stApp"] table th,
+    html body [data-testid="stApp"] table td {{
+      color: var(--tp-text) !important;
+    }}
+
+    /* Keep SVG icons visible in both palettes without recolouring charts */
+    html body [data-testid="stApp"] [data-testid="stWidgetLabel"] svg,
+    html body [data-testid="stApp"] [data-testid="stExpander"] svg {{
+      color: var(--tp-text) !important;
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # =========================================================
