@@ -7236,9 +7236,32 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"],
   content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
   opacity: {'0.48' if _tp_dark_glass else '0.34'};
   background:
-    radial-gradient(ellipse 24% 17% at 35% 30%, rgba(255,255,255,.40), transparent 75%),
-    radial-gradient(ellipse 20% 14% at 68% 62%, rgba(255,255,255,.30), transparent 75%);
-  filter: blur(48px); animation: tpLiquidFloat 34s ease-in-out infinite alternate;
+    radial-gradient(circle at 18% 28%, rgba(111,190,255,.72) 0 1.4px, transparent 3px),
+    radial-gradient(circle at 38% 62%, rgba(180,145,255,.78) 0 1.5px, transparent 3px),
+    radial-gradient(circle at 62% 34%, rgba(115,220,255,.72) 0 1.4px, transparent 3px),
+    radial-gradient(circle at 82% 70%, rgba(255,155,220,.72) 0 1.5px, transparent 3px),
+    radial-gradient(ellipse 24% 17% at 35% 30%, rgba(255,255,255,.30), transparent 75%),
+    radial-gradient(ellipse 20% 14% at 68% 62%, rgba(255,255,255,.24), transparent 75%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='360' viewBox='0 0 520 360'%3E%3Cg fill='none' stroke='%239acaff' stroke-opacity='.42' stroke-width='1.25'%3E%3Cpath d='M25 70 Q105 10 180 95 T335 75 T500 120 M15 250 Q100 170 190 245 T360 220 T510 280 M80 10 Q125 100 220 145 T410 330 M450 10 Q365 100 300 170 T80 340 M25 70 L180 95 L335 75 L500 120 M15 250 L190 245 L360 220 L510 280 M180 95 L190 245 M335 75 L360 220 M220 145 L300 170'/%3E%3C/g%3E%3Cg fill='%23c6e4ff' fill-opacity='.75'%3E%3Ccircle cx='25' cy='70' r='3'/%3E%3Ccircle cx='180' cy='95' r='3.5'/%3E%3Ccircle cx='335' cy='75' r='3'/%3E%3Ccircle cx='500' cy='120' r='3'/%3E%3Ccircle cx='15' cy='250' r='3'/%3E%3Ccircle cx='190' cy='245' r='3.5'/%3E%3Ccircle cx='360' cy='220' r='3'/%3E%3Ccircle cx='510' cy='280' r='3'/%3E%3Ccircle cx='220' cy='145' r='2.5'/%3E%3Ccircle cx='300' cy='170' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 240px 240px, 320px 320px, 280px 280px, 360px 360px, 100% 100%, 100% 100%, 520px 360px;
+  background-position: 0 0, 0 0, 0 0, 0 0, center, center, 0 0;
+  filter: blur(1.2px); animation: tpNeuralDrift 42s linear infinite, tpLiquidFloat 34s ease-in-out infinite alternate;
+}}
+/* Flowing aurora ribbons and travelling neural signal glows. */
+[data-testid="stAppViewContainer"] {{
+  background-image:
+    radial-gradient(ellipse 70% 24% at 12% 78%, rgba(42,151,255,.15), transparent 72%),
+    radial-gradient(ellipse 60% 22% at 88% 26%, rgba(190,92,255,.13), transparent 72%);
+  background-size: 180% 180%;
+  animation: tpAuroraFlow 38s ease-in-out infinite alternate;
+}}
+[data-testid="stAppViewContainer"] > .main {{ position: relative; z-index: 1; }}
+@keyframes tpNeuralDrift {{
+  0% {{ background-position: 0 0, 0 0, 0 0, 0 0, center, center, 0 0; }}
+  100% {{ background-position: 0 0, 0 0, 0 0, 0 0, center, center, 520px 360px; }}
+}}
+@keyframes tpAuroraFlow {{
+  0% {{ background-position: 0% 40%; }} 50% {{ background-position: 100% 60%; }} 100% {{ background-position: 20% 80%; }}
 }}
 @keyframes tpLiquidDrift {{
   0% {{ background-position: 0% 15%; }} 50% {{ background-position: 100% 65%; }} 100% {{ background-position: 35% 100%; }}
@@ -7247,7 +7270,7 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"],
   0% {{ transform: translate3d(-2%,1%,0) scale(1); }} 100% {{ transform: translate3d(3%,-2%,0) scale(1.08); }}
 }}
 @media (prefers-reduced-motion: reduce) {{
-  [data-testid="stAppViewContainer"]::before, [data-testid="stAppViewContainer"]::after {{ animation: none !important; }}
+  [data-testid="stAppViewContainer"]::before, [data-testid="stAppViewContainer"]::after, [data-testid="stAppViewContainer"] {{ animation: none !important; }}
 }}
 
 /* Typography and page rhythm */
