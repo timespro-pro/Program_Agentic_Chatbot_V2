@@ -5049,7 +5049,7 @@ if not st.session_state.welcome_intro_complete:
         """,
         unsafe_allow_html=True,
     )
-    # Ethereal space ambience: a slow, luminous synth pad with soft celestial chimes.
+    # Futuristic coding ambience: a restrained digital synth bed with sequenced data-like tones.
     # Audio is generated locally in the browser and starts only after an explicit click.
     components.html(
         """<!doctype html>
@@ -5067,64 +5067,57 @@ if not st.session_state.welcome_intro_complete:
           <script>
           (()=>{
             const button=document.getElementById('soundToggle');
-            let ctx=null, master=null, started=false, muted=true;
-            const active=[];
-            const add=(node)=>{active.push(node);return node;};
+            let ctx=null, master=null, started=false, muted=true, sequenceTimer=null;
             function startSound(){
               const AC=window.AudioContext||window.webkitAudioContext;
               if(!AC){button.textContent='Audio unavailable';return;}
               ctx=new AC();
               master=ctx.createGain(); master.gain.value=0; master.connect(ctx.destination);
 
-              // Warm, wide-feeling harmonic bed: open fifths and gentle suspended tones.
-              const bed=ctx.createGain(); bed.gain.value=.72;
-              const filter=ctx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=1150; filter.Q.value=.35;
-              bed.connect(filter); filter.connect(master);
-              const chord=[
-                {f:110, v:.105, d:-5}, {f:164.81,v:.070,d:4},
-                {f:220,v:.045,d:-3}, {f:329.63,v:.025,d:5},
-                {f:440,v:.012,d:-7}
-              ];
-              chord.forEach((t,i)=>{
-                const o=add(ctx.createOscillator()), g=add(ctx.createGain());
-                o.type=i<2?'sine':'triangle'; o.frequency.value=t.f; o.detune.value=t.d;
-                g.gain.value=t.v; o.connect(g); g.connect(bed); o.start();
+              // Clean, low electronic foundation with a gently moving filter.
+              const foundation=ctx.createGain(); foundation.gain.value=.55;
+              const lowpass=ctx.createBiquadFilter(); lowpass.type='lowpass'; lowpass.frequency.value=720; lowpass.Q.value=.55;
+              foundation.connect(lowpass); lowpass.connect(master);
+              [55,82.41,110].forEach((hz,i)=>{
+                const osc=ctx.createOscillator(), gain=ctx.createGain();
+                osc.type=i===0?'sine':'triangle'; osc.frequency.value=hz; osc.detune.value=i===1?3:-2;
+                gain.gain.value=[.12,.045,.022][i]; osc.connect(gain); gain.connect(foundation); osc.start();
               });
+              const filterLfo=ctx.createOscillator(), filterDepth=ctx.createGain();
+              filterLfo.frequency.value=.075; filterDepth.gain.value=260;
+              filterLfo.connect(filterDepth); filterDepth.connect(lowpass.frequency); filterLfo.start();
 
-              // Slow, overlapping filter and volume breaths keep the sound alive, not rhythmic.
-              const breath=add(ctx.createOscillator()), breathGain=add(ctx.createGain());
-              breath.frequency.value=.045; breathGain.gain.value=420;
-              breath.connect(breathGain); breathGain.connect(filter.frequency); breath.start();
-              const swell=add(ctx.createOscillator()), swellGain=add(ctx.createGain());
-              swell.frequency.value=.055; swellGain.gain.value=.018;
-              swell.connect(swellGain); swellGain.connect(bed.gain); swell.start();
-
-              // Sparse glassy chimes, softly drifting in pitch and fading into the pad.
-              function chime(freq, when, duration, volume){
-                const o=ctx.createOscillator(), g=ctx.createGain(), tone=ctx.createBiquadFilter();
-                o.type='sine'; o.frequency.setValueAtTime(freq,when);
-                o.frequency.exponentialRampToValueAtTime(freq*1.003,when+duration);
-                tone.type='lowpass'; tone.frequency.value=2600;
-                g.gain.setValueAtTime(.0001,when);
-                g.gain.exponentialRampToValueAtTime(volume,when+.8);
-                g.gain.exponentialRampToValueAtTime(.0001,when+duration);
-                o.connect(tone); tone.connect(g); g.connect(master);
-                o.start(when); o.stop(when+duration+.1);
+              // A quiet, clock-like arpeggio: precise digital notes, without a drum beat.
+              const scale=[220,261.63,329.63,392,440,523.25,659.25,523.25,392,329.63,261.63,329.63];
+              let step=0, next=ctx.currentTime+.35;
+              function ping(freq,when){
+                const osc=ctx.createOscillator(), amp=ctx.createGain(), shimmer=ctx.createBiquadFilter();
+                osc.type='triangle'; osc.frequency.setValueAtTime(freq,when);
+                osc.frequency.exponentialRampToValueAtTime(freq*1.006,when+.42);
+                shimmer.type='bandpass'; shimmer.frequency.value=Math.min(freq*2.8,2400); shimmer.Q.value=1.2;
+                amp.gain.setValueAtTime(.0001,when); amp.gain.exponentialRampToValueAtTime(.018,when+.025);
+                amp.gain.exponentialRampToValueAtTime(.0001,when+.72);
+                osc.connect(shimmer); shimmer.connect(amp); amp.connect(master);
+                osc.start(when); osc.stop(when+.76);
               }
-              // A gentle repeating constellation of high notes; no beat or percussion.
-              const notes=[659.25,783.99,987.77,880,739.99,1046.5,783.99,587.33];
-              let next=ctx.currentTime+1.2, noteIndex=0;
-              const schedule=()=>{
+              function sequence(){
                 if(!ctx||ctx.state==='closed')return;
                 const now=ctx.currentTime;
-                while(next<now+12){
-                  const f=notes[noteIndex%notes.length];
-                  chime(f,next,7.5,.012+(noteIndex%3)*.002);
-                  noteIndex++; next+=4.1+(noteIndex%3)*1.25;
+                while(next<now+1.5){
+                  const hz=scale[step%scale.length]*(step%4===3?2:1);
+                  ping(hz,next);
+                  // Occasional very soft upper data sparkle, offset from the main note.
+                  if(step%4===1)ping(hz*2,next+.09);
+                  step++; next+=.48;
                 }
-                window.setTimeout(schedule,1800);
-              };
-              schedule();
+                sequenceTimer=window.setTimeout(sequence,250);
+              }
+              sequence();
+
+              // Slow stereo-like spatial movement is created with subtle alternating harmonic emphasis.
+              const pulse=ctx.createOscillator(), pulseGain=ctx.createGain();
+              pulse.frequency.value=.11; pulseGain.gain.value=.008;
+              pulse.connect(pulseGain); pulseGain.connect(foundation.gain); pulse.start();
               started=true;
             }
             button.addEventListener('click',async()=>{
@@ -5132,7 +5125,7 @@ if not st.session_state.welcome_intro_complete:
               if(!ctx)return;
               await ctx.resume(); muted=!muted;
               master.gain.cancelScheduledValues(ctx.currentTime);
-              master.gain.setTargetAtTime(muted?0:.24,ctx.currentTime,2.2);
+              master.gain.setTargetAtTime(muted?0:.2,ctx.currentTime,1.4);
               button.textContent=muted?'♫ Enable ambience':'♫ Mute ambience';
               button.setAttribute('aria-pressed',String(!muted));
             });
