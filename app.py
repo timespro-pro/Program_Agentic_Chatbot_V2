@@ -5007,34 +5007,47 @@ if not st.session_state.welcome_intro_complete:
             0%, 100% {{ transform:translateY(0) rotate(-5deg) scale(1); filter:drop-shadow(0 0 5px rgba(170,205,255,.35)); }}
             50% {{ transform:translateY(-9px) rotate(5deg) scale(1.16); filter:drop-shadow(0 0 15px rgba(170,205,255,.95)); }}
         }}
-        /* Silver glass CTA, positioned below the welcome panel. */
+        /* Raised CTA with a subtle dark-red fill and breathing glow. */
+        @keyframes experienceButtonGlow {{
+            0%, 100% {{
+                background: linear-gradient(135deg, rgba(91,12,31,.62), rgba(43,10,29,.72));
+                box-shadow: inset 0 1px 0 rgba(255,220,228,.16), 0 8px 24px rgba(0,0,0,.24), 0 0 10px rgba(190,28,65,.12);
+                border-color: rgba(219,105,129,.48);
+            }}
+            50% {{
+                background: linear-gradient(135deg, rgba(119,17,41,.78), rgba(55,10,32,.82));
+                box-shadow: inset 0 1px 0 rgba(255,220,228,.24), 0 10px 28px rgba(0,0,0,.27), 0 0 25px rgba(220,35,78,.32), 0 0 42px rgba(174,24,62,.16);
+                border-color: rgba(255,142,164,.72);
+            }}
+        }}
         .st-key-enter_welcome_dashboard {{
-            display: flex; justify-content: center; margin-top: 16px;
+            display: flex; justify-content: center; margin-top: -34px;
+            position: relative; z-index: 25;
             animation: riseIn .8s .35s both;
         }}
         .st-key-enter_welcome_dashboard button {{
             width: min(360px, 82vw); min-height: 54px;
-            color: #F7FAFF !important; font-weight: 750 !important;
+            color: #FFF8FA !important; font-weight: 750 !important;
             letter-spacing: .01em;
-            background: linear-gradient(135deg, rgba(238,244,255,.25), rgba(145,164,195,.13)) !important;
-            border: 1px solid rgba(226,235,250,.62) !important;
-            border-top-color: rgba(255,255,255,.9) !important;
+            background: linear-gradient(135deg, rgba(91,12,31,.62), rgba(43,10,29,.72)) !important;
+            border: 1px solid rgba(219,105,129,.48) !important;
+            border-top-color: rgba(255,190,204,.65) !important;
             border-radius: 16px !important;
-            box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 10px 28px rgba(0,0,0,.22), 0 0 22px rgba(194,211,238,.10) !important;
+            animation: experienceButtonGlow 3.2s ease-in-out infinite;
             backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-            transition: transform .22s ease, background .22s ease, box-shadow .22s ease;
+            transition: transform .22s ease, filter .22s ease;
         }}
         .st-key-enter_welcome_dashboard button:hover {{
-            transform: translateY(-2px);
-            background: linear-gradient(135deg, rgba(248,251,255,.38), rgba(168,184,211,.22)) !important;
-            box-shadow: inset 0 1px 0 rgba(255,255,255,.58), 0 14px 34px rgba(0,0,0,.28), 0 0 26px rgba(208,222,245,.18) !important;
-            border-color: rgba(255,255,255,.85) !important;
+            transform: translateY(-3px) scale(1.015);
+            filter: brightness(1.13);
+            box-shadow: 0 12px 34px rgba(0,0,0,.3), 0 0 30px rgba(230,42,88,.38) !important;
+            border-color: rgba(255,166,185,.88) !important;
         }}
         @media (max-width: 640px) {{
             .welcome-screen {{ min-height: calc(100vh - 10rem); padding: 34px 18px; }}
             .welcome-logo {{ width: min(220px, 60vw); margin-bottom: 26px; }}
         }}
-        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-spark,.st-key-enter_welcome_dashboard {{{{ animation:none !important; }}}} }}}}
+        @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-spark,.st-key-enter_welcome_dashboard,.st-key-enter_welcome_dashboard button {{{{ animation:none !important; }}}} }}}}
         </style>
         <div class="welcome-screen">
           <div class="welcome-content">
