@@ -5518,9 +5518,9 @@ selected_source_filter = "All"
 # PAGE NAVIGATION
 # =========================================================
 
-# Keep the main navigation focused on the two analysis workspaces.
+# Main navigation: core analysis pages plus the dedicated launch-planning workspace.
 # The explainer is opened only through the compact header shortcut.
-_allowed_analysis_pages = ["Program Analysis", "Category Analysis"]
+_allowed_analysis_pages = ["Program Analysis", "Category Analysis", "Optimal Launch Metrics"]
 if st.session_state.get("main_analysis_page") not in _allowed_analysis_pages:
     st.session_state["main_analysis_page"] = "Program Analysis"
 
@@ -6726,21 +6726,39 @@ if selected_page == "Program Analysis":
         except Exception as _pdf_exc:
             st.warning(f"Unable to prepare the PDF report: {_pdf_exc}")
 
+elif selected_page == "Optimal Launch Metrics":
     # =========================================================
-    # OPTIMAL LAUNCH METRICS
+    # OPTIMAL LAUNCH METRICS — DEDICATED THIRD PAGE
     # =========================================================
-    # Keep this module on the Program Analysis page. Its selector is
-    # intentionally independent of the main Program Analysis batch selector.
-    st.markdown("---")
-    render_optimal_launch_metrics(
-        st=st,
-        raw_df=raw_df,
-        selected_code=(
-            selected_new
-            if selected_new and selected_new != "Select a program"
-            else ""
-        ),
-    )
+    st.markdown("## Optimal Launch Metrics")
+    st.caption("Build a next-batch plan using historical program performance, peer benchmarks and market intelligence.")
+
+    _olm_data_path = APP_DIR / "data" / "Category Analysis Data.csv"
+    if not _olm_data_path.exists():
+        st.error("Optimal Launch Metrics data file not found. Add `data/Category Analysis Data.csv` to the repository.")
+        st.stop()
+
+    @st.cache_data
+    def load_optimal_launch_data(path: str):
+        return normalize_source_columns(pd.read_csv(path, low_memory=False))
+
+    try:
+        _olm_startup_data = st.session_state.get("startup_preloaded_data")
+        _olm_raw_df = (
+            _olm_startup_data.get("category", pd.DataFrame())
+            if isinstance(_olm_startup_data, dict)
+            else pd.DataFrame()
+        )
+        if _olm_raw_df.empty:
+            _olm_raw_df = load_optimal_launch_data(str(_olm_data_path))
+
+        render_optimal_launch_metrics(
+            st=st,
+            raw_df=_olm_raw_df,
+            selected_code=st.session_state.get("selected_program", "") or "",
+        )
+    except Exception as _olm_exc:
+        st.error(f"Unable to load Optimal Launch Metrics: {_olm_exc}")
 
 
 elif selected_page == "How It Works":
@@ -6888,7 +6906,7 @@ render_html(
         <div class="chat-heading">Chat with Agent</div>
         <div class="chat-description">
             Ask questions across all uploaded data, Program Analysis, Category Analysis,
-            source and batch diagnostics, launch forecasts, market intelligence and
+            Optimal Launch Metrics, source and batch diagnostics, launch forecasts, market intelligence and
             previously generated reports. The assistant retrieves relevant evidence
             from every supported file in the data folder.
         </div>
