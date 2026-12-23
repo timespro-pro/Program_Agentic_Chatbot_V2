@@ -5100,22 +5100,33 @@ if not st.session_state.welcome_intro_complete:
               }
               loopTimer=window.setTimeout(changeChord,8500);
 
-              // Deep, soft sub pulse and a very restrained off-beat texture; no arcade bleeps or melody.
-              const bass=ctx.createOscillator(),bassGain=ctx.createGain(),bassLP=ctx.createBiquadFilter();
+              // Cinematic breathing sub: a slow inhale, deep rounded body, and long soft release.
+              // This is an original premium automotive-style sonic texture, not a copy of a brand logo.
+              const bassBus=ctx.createGain();bassBus.gain.value=.72;bassBus.connect(master);
+              const bassLP=ctx.createBiquadFilter();bassLP.type='lowpass';bassLP.frequency.value=145;bassLP.Q.value=.55;
+              bassLP.connect(bassBus);
+              const bass=ctx.createOscillator(),bassGain=ctx.createGain();
               bass.type='sine';bass.frequency.value=55;bassGain.gain.value=.0001;
-              bassLP.type='lowpass';bassLP.frequency.value=125;
-              bass.connect(bassLP);bassLP.connect(bassGain);bassGain.connect(master);bass.start();
-              let beat=0;
-              function pulse(){
+              bass.connect(bassGain);bassGain.connect(bassLP);bass.start();
+              const bassBody=ctx.createOscillator(),bodyGain=ctx.createGain(),bodyLP=ctx.createBiquadFilter();
+              bassBody.type='triangle';bassBody.frequency.value=110;bodyGain.gain.value=.0001;
+              bodyLP.type='lowpass';bodyLP.frequency.value=190;bodyGain.connect(bodyLP);bodyLP.connect(bassLP);
+              bassBody.connect(bodyGain);bassBody.start();
+              let breathIndex=0;
+              function breathe(){
                 if(!ctx||ctx.state==='closed')return;
                 const now=ctx.currentTime,root=chords[chordIndex][0]/2;
-                bass.frequency.setTargetAtTime(root,now,.04);
-                bassGain.gain.cancelScheduledValues(now);bassGain.gain.setValueAtTime(.0001,now);
-                bassGain.gain.exponentialRampToValueAtTime(beat%4===0?.095:.048,now+.035);
-                bassGain.gain.exponentialRampToValueAtTime(.0001,now+.42);
-                beat++;loopTimer=window.setTimeout(pulse,beat%2===0?920:1080);
+                [bass.frequency,bassBody.frequency].forEach((f,i)=>f.setTargetAtTime(root*(i?2:1),now,1.15));
+                // Slow swell with a rounded crest, then a long, almost weightless fade.
+                bassGain.gain.cancelScheduledValues(now);bassGain.gain.setValueAtTime(Math.max(.0001,bassGain.gain.value),now);
+                bassGain.gain.linearRampToValueAtTime(.155,now+2.35);
+                bassGain.gain.setTargetAtTime(.0001,now+2.35,1.65);
+                bodyGain.gain.cancelScheduledValues(now);bodyGain.gain.setValueAtTime(Math.max(.0001,bodyGain.gain.value),now);
+                bodyGain.gain.linearRampToValueAtTime(.026,now+2.0);
+                bodyGain.gain.setTargetAtTime(.0001,now+2.0,1.25);
+                breathIndex++;loopTimer=window.setTimeout(breathe,breathIndex%3===0?8200:6900);
               }
-              pulse();
+              breathe();
 
               // Quiet filtered air/noise gives the mix a soft, spacious late-night studio texture.
               const buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);
