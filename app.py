@@ -36,7 +36,7 @@ from analysis_engine import (
 # =========================================================
 
 st.set_page_config(
-    page_title="Experience Agent",
+    page_title="Program Performance Analysis Agent",
     page_icon="🎯",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -5009,7 +5009,7 @@ if not st.session_state.welcome_intro_complete:
         }}
         /* Silver glass CTA, positioned below the welcome panel. */
         .st-key-enter_welcome_dashboard {{
-            display: flex; justify-content: center; margin-top: 4px;
+            display: flex; justify-content: center; margin-top: 16px;
             animation: riseIn .8s .35s both;
         }}
         .st-key-enter_welcome_dashboard button {{
@@ -5041,7 +5041,7 @@ if not st.session_state.welcome_intro_complete:
             {welcome_logo_html}
             <div class="welcome-spark">✦</div>
             <div class="welcome-kicker">TimesPro · Business Intelligence</div>
-            <h1 class="welcome-title">Experience Agent</h1>
+            <h1 class="welcome-title">Program Performance<br>Analysis Agent</h1>
             <div class="welcome-subtitle">Turning program data into clear business decisions</div>
             <div class="welcome-line"></div>
           </div>
@@ -5058,12 +5058,11 @@ if not st.session_state.welcome_intro_complete:
     audio_component_html = f"""<!doctype html>
     <html><head><style>
       html,body{{margin:0;background:transparent;overflow:hidden;font-family:Arial,sans-serif}}
-      html,body{{height:100%;width:100%;}}
-      .sound-wrap{{height:42px;display:flex;justify-content:flex-end;align-items:center;padding:0 4px;box-sizing:border-box}}
-      button{{width:40px;height:40px;display:grid;place-items:center;border:1px solid rgba(205,220,255,.52);border-radius:50%;padding:0;
+      .sound-wrap{{height:54px;display:flex;justify-content:flex-end;align-items:center;padding-right:8px;box-sizing:border-box}}
+      button{{border:1px solid rgba(205,220,255,.52);border-radius:999px;padding:10px 16px;
         color:#f1f5ff;background:rgba(12,25,54,.76);backdrop-filter:blur(14px);
         box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 18px rgba(0,0,0,.24);
-        cursor:pointer;font-size:19px;transition:all .25s ease}}
+        cursor:pointer;font-size:13px;letter-spacing:.2px;transition:all .25s ease}}
       button:hover{{background:rgba(35,62,112,.9);border-color:rgba(225,235,255,.82);transform:translateY(-1px)}}
       button:focus-visible{{outline:2px solid #b8d7ff;outline-offset:3px}}
       button:disabled{{opacity:.55;cursor:not-allowed}}
@@ -5071,7 +5070,7 @@ if not st.session_state.welcome_intro_complete:
       <div class="sound-wrap">
         <button id="soundToggle" type="button" aria-pressed="false"
           {"disabled" if not welcome_audio_data else ""}>
-          {"🔊" if welcome_audio_data else "!"}
+          {"♫ Play welcome audio" if welcome_audio_data else "Audio file not found"}
         </button>
       </div>
       {"<audio id='welcomeAudio' preload='auto' loop playsinline src='data:audio/mpeg;base64," + welcome_audio_data + "'></audio>" if welcome_audio_data else ""}
@@ -5095,15 +5094,13 @@ if not st.session_state.welcome_intro_complete:
             try{{
               await audio.play();
               playing=true;fadeTo(0.82);
-              button.textContent='🔇';
-              button.title='Mute welcome audio';
+              button.textContent='♫ Mute welcome audio';
               button.setAttribute('aria-pressed','true');
-            }}catch(e){{button.textContent='🔊';button.title='Tap to play welcome audio';}}
+            }}catch(e){{button.textContent='♫ Tap to play audio';}}
           }}else{{
             fadeTo(0);
             playing=false;
-            button.textContent='🔊';
-            button.title='Play welcome audio';
+            button.textContent='♫ Play welcome audio';
             button.setAttribute('aria-pressed','false');
             window.setTimeout(()=>{{if(!playing)audio.pause();}},900);
           }}
@@ -5112,21 +5109,13 @@ if not st.session_state.welcome_intro_complete:
       </script>
     </body></html>"""
 
-    st.markdown(
-        """<style>
-        .st-key-welcome_audio_control { position:absolute; top: 28px; right: 28px; z-index: 20; width: 48px; height: 44px; }
-        .st-key-welcome_audio_control iframe { width: 48px !important; height: 44px !important; }
-        </style>""",
-        unsafe_allow_html=True,
-    )
-    with st.container(key="welcome_audio_control"):
-        components.html(audio_component_html, height=44, scrolling=False)
+    components.html(audio_component_html, height=58, scrolling=False)
 
     preload_future = st.session_state.startup_preload_future
 
     _, enter_col, _ = st.columns([1, 1.2, 1])
     with enter_col:
-        if st.button("Enter Dashboard  →", type="secondary", use_container_width=True, key="enter_welcome_dashboard"):
+        if st.button("Experience Agent  →", type="secondary", use_container_width=True, key="enter_welcome_dashboard"):
             try:
                 # Reuse the data prepared behind the welcome screen, then reveal
                 # the dashboard with a short visual transition on the next run.
@@ -5339,7 +5328,7 @@ with header_right:
 render_html(
     """
     <div class="main-title">
-        Experience Agent
+        Program Performance Analysis Agent
     </div>
     """
 )
