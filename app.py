@@ -5241,15 +5241,46 @@ ui_sound_component = r"""<!doctype html>
       setToggle();
       if (enabled) play('tap');
     });
+    // Capture interactions at the document level so sounds work across every
+    // Streamlit page, including dynamically rendered dialogs and source preview.
+    // The selector set covers native controls and BaseWeb/Streamlit widgets.
+    const interactiveSelector = [
+      'button', '[role="button"]', '[role="option"]', '[role="tab"]',
+      '[role="menuitem"]', '[role="combobox"]', '[role="checkbox"]',
+      '[role="radio"]', '[role="switch"]', 'summary',
+      'select', 'input', 'textarea', 'label',
+      '[data-baseweb="select"]', '[data-baseweb="popover"] [role="option"]',
+      '[data-testid*="stSelectbox"]', '[data-testid*="stMultiSelect"]',
+      '[data-testid*="stCheckbox"]', '[data-testid*="stRadio"]',
+      '[data-testid*="stToggle"]', '[data-testid*="stExpander"]',
+      '[data-testid*="stDateInput"]', '[data-testid*="stSlider"]',
+      '[data-testid*="stDownloadButton"]', '[data-testid*="stFileUploader"]'
+    ].join(',');
+
+    // Click feedback covers buttons, page navigation, dialog actions, preview,
+    // menu open/close, and custom widget surfaces.
     doc.addEventListener('click', (event) => {
       if (!enabled || event.target.closest('#timespro-ui-sound-toggle')) return;
-      const target = event.target.closest('button,[role="button"],[role="option"],[role="tab"],summary');
-      if (target) play('tap');
+      const target = event.target.closest(interactiveSelector);
+      if (!target) return;
+      const isFilter = target.matches(
+        'select,input,textarea,label,[role="option"],[role="combobox"],'+
+        '[role="checkbox"],[role="radio"],[data-baseweb="select"],'+
+        '[data-testid*="stSelectbox"],[data-testid*="stMultiSelect"],'+
+        '[data-testid*="stCheckbox"],[data-testid*="stRadio"],'+
+        '[data-testid*="stToggle"],[data-testid*="stDateInput"],[data-testid*="stSlider"]'
+      );
+      play(isFilter ? 'filter' : 'tap');
     }, true);
+
+    // Some controls (especially native inputs) commit on change rather than
+    // click. Keep a short de-duplication window in play() for a single action.
     doc.addEventListener('change', (event) => {
       if (!enabled) return;
       const target = event.target;
-      if (target && (target.matches('select,input[type="checkbox"],input[type="radio"]') || target.getAttribute('role') === 'combobox')) play('filter');
+      if (target && target.matches(
+        'select,input,textarea,[role="combobox"],[role="checkbox"],[role="radio"]'
+      )) play('filter');
     }, true);
     setToggle();
   } catch (e) { /* Keep the app usable if browser audio is unavailable. */ }
