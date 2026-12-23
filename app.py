@@ -5100,33 +5100,47 @@ if not st.session_state.welcome_intro_complete:
               }
               loopTimer=window.setTimeout(changeChord,8500);
 
-              // Cinematic breathing sub: a slow inhale, deep rounded body, and long soft release.
-              // This is an original premium automotive-style sonic texture, not a copy of a brand logo.
-              const bassBus=ctx.createGain();bassBus.gain.value=.72;bassBus.connect(master);
-              const bassLP=ctx.createBiquadFilter();bassLP.type='lowpass';bassLP.frequency.value=145;bassLP.Q.value=.55;
+              // Cinematic reactor pulse: continuous, slow low-end heartbeat with a soft mechanical thump.
+              // The pulse is deliberately restrained and tonal rather than a drum-machine beat.
+              const bassBus=ctx.createGain();bassBus.gain.value=.78;bassBus.connect(master);
+              const bassLP=ctx.createBiquadFilter();bassLP.type='lowpass';bassLP.frequency.value=125;bassLP.Q.value=.62;
               bassLP.connect(bassBus);
-              const bass=ctx.createOscillator(),bassGain=ctx.createGain();
-              bass.type='sine';bass.frequency.value=55;bassGain.gain.value=.0001;
-              bass.connect(bassGain);bassGain.connect(bassLP);bass.start();
-              const bassBody=ctx.createOscillator(),bodyGain=ctx.createGain(),bodyLP=ctx.createBiquadFilter();
-              bassBody.type='triangle';bassBody.frequency.value=110;bodyGain.gain.value=.0001;
-              bodyLP.type='lowpass';bodyLP.frequency.value=190;bodyGain.connect(bodyLP);bodyLP.connect(bassLP);
-              bassBody.connect(bodyGain);bassBody.start();
-              let breathIndex=0;
-              function breathe(){
+              const sub=ctx.createOscillator(),subGain=ctx.createGain();
+              sub.type='sine';sub.frequency.value=48;subGain.gain.value=.0001;
+              sub.connect(subGain);subGain.connect(bassLP);sub.start();
+              const body=ctx.createOscillator(),bodyGain=ctx.createGain(),bodyLP=ctx.createBiquadFilter();
+              body.type='triangle';body.frequency.value=96;bodyGain.gain.value=.0001;
+              bodyLP.type='lowpass';bodyLP.frequency.value=155;bodyGain.connect(bodyLP);bodyLP.connect(bassLP);
+              body.connect(bodyGain);body.start();
+              let pulseCount=0;
+              function reactorPulse(){
                 if(!ctx||ctx.state==='closed')return;
                 const now=ctx.currentTime,root=chords[chordIndex][0]/2;
-                [bass.frequency,bassBody.frequency].forEach((f,i)=>f.setTargetAtTime(root*(i?2:1),now,1.15));
-                // Slow swell with a rounded crest, then a long, almost weightless fade.
-                bassGain.gain.cancelScheduledValues(now);bassGain.gain.setValueAtTime(Math.max(.0001,bassGain.gain.value),now);
-                bassGain.gain.linearRampToValueAtTime(.155,now+2.35);
-                bassGain.gain.setTargetAtTime(.0001,now+2.35,1.65);
-                bodyGain.gain.cancelScheduledValues(now);bodyGain.gain.setValueAtTime(Math.max(.0001,bodyGain.gain.value),now);
-                bodyGain.gain.linearRampToValueAtTime(.026,now+2.0);
-                bodyGain.gain.setTargetAtTime(.0001,now+2.0,1.25);
-                breathIndex++;loopTimer=window.setTimeout(breathe,breathIndex%3===0?8200:6900);
+                sub.frequency.setTargetAtTime(root*.88,now,.35);
+                body.frequency.setTargetAtTime(root*1.76,now,.35);
+                // A deep, rounded impact with a short pitch drop, like a powered reactor cycling.
+                const thump=ctx.createOscillator(),thumpGain=ctx.createGain(),thumpLP=ctx.createBiquadFilter();
+                thump.type='sine';thump.frequency.setValueAtTime(76,now);
+                thump.frequency.exponentialRampToValueAtTime(39,now+.19);
+                thumpLP.type='lowpass';thumpLP.frequency.value=105;
+                thumpGain.gain.setValueAtTime(.0001,now);
+                thumpGain.gain.exponentialRampToValueAtTime(pulseCount%4===0?.19:.125,now+.025);
+                thumpGain.gain.exponentialRampToValueAtTime(.0001,now+.48);
+                thump.connect(thumpLP);thumpLP.connect(thumpGain);thumpGain.connect(bassBus);
+                thump.start(now);thump.stop(now+.5);
+                // A low continuous undercurrent gently breathes between the impacts.
+                subGain.gain.cancelScheduledValues(now);
+                subGain.gain.setValueAtTime(.052,now);
+                subGain.gain.linearRampToValueAtTime(.105,now+.16);
+                subGain.gain.setTargetAtTime(.052,now+.2,.42);
+                bodyGain.gain.cancelScheduledValues(now);
+                bodyGain.gain.setValueAtTime(.008,now);
+                bodyGain.gain.linearRampToValueAtTime(pulseCount%4===0?.035:.022,now+.09);
+                bodyGain.gain.setTargetAtTime(.008,now+.12,.32);
+                pulseCount++;
+                loopTimer=window.setTimeout(reactorPulse,835); // steady ~72 BPM cinematic pulse
               }
-              breathe();
+              reactorPulse();
 
               // Quiet filtered air/noise gives the mix a soft, spacious late-night studio texture.
               const buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);
