@@ -7110,3 +7110,88 @@ if _app_wide_question:
 
     st.session_state.chat_history.append({"role": "assistant", "content": _answer})
     st.session_state.chat_history = st.session_state.chat_history[-24:]
+
+
+# Final theme override: force BaseWeb controls and expanders to use the app theme.
+# Kept at EOF so it wins over earlier component-specific styling.
+_tp_dark = bool(st.session_state.get("dark_mode", False))
+_tp_control_bg = "rgba(28, 48, 91, 0.78)" if _tp_dark else "rgba(255, 255, 255, 0.82)"
+_tp_control_hover = "rgba(48, 72, 125, 0.88)" if _tp_dark else "rgba(239, 245, 255, 0.96)"
+_tp_menu_bg = "#10234A" if _tp_dark else "#FFFFFF"
+_tp_border = INPUT_BORDER
+_tp_text = TEXT
+_tp_muted = TEXT_SECONDARY
+st.markdown(
+    f"""
+    <style>
+    /* Select and multiselect surfaces (including nested BaseWeb wrappers) */
+    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"],
+    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"],
+    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div,
+    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] [role="combobox"],
+    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] [role="combobox"] {{
+      background: {_tp_control_bg} !important;
+      background-color: {_tp_control_bg} !important;
+      color: {_tp_text} !important;
+      border-color: {_tp_border} !important;
+      -webkit-text-fill-color: {_tp_text} !important;
+    }}
+    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"]:hover,
+    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"]:hover {{
+      background: {_tp_control_hover} !important;
+      background-color: {_tp_control_hover} !important;
+    }}
+    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] span,
+    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] span,
+    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] input,
+    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] input {{
+      color: {_tp_text} !important;
+      -webkit-text-fill-color: {_tp_text} !important;
+    }}
+    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] [class*="placeholder"],
+    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] [class*="placeholder"] {{
+      color: {_tp_muted} !important;
+      -webkit-text-fill-color: {_tp_muted} !important;
+    }}
+
+    /* Expander header and body */
+    html body [data-testid="stApp"] [data-testid="stExpander"] > details,
+    html body [data-testid="stApp"] [data-testid="stExpander"] > details > summary,
+    html body [data-testid="stApp"] [data-testid="stExpander"] > details > div {{
+      background: {_tp_control_bg} !important;
+      background-color: {_tp_control_bg} !important;
+      color: {_tp_text} !important;
+      border-color: {_tp_border} !important;
+    }}
+    html body [data-testid="stApp"] [data-testid="stExpander"] summary *,
+    html body [data-testid="stApp"] [data-testid="stExpander"] summary svg {{
+      color: {_tp_text} !important;
+      fill: currentColor !important;
+    }}
+
+    /* Menus are rendered in a portal outside the app root */
+    html body [data-baseweb="popover"],
+    html body [data-baseweb="popover"] > div,
+    html body [data-baseweb="menu"],
+    html body [role="listbox"] {{
+      background: {_tp_menu_bg} !important;
+      background-color: {_tp_menu_bg} !important;
+      color: {_tp_text} !important;
+      border-color: {_tp_border} !important;
+    }}
+    html body [data-baseweb="popover"] [role="option"],
+    html body [data-baseweb="menu"] [role="option"],
+    html body [role="listbox"] [role="option"] {{
+      color: {_tp_text} !important;
+      -webkit-text-fill-color: {_tp_text} !important;
+    }}
+    html body [data-baseweb="popover"] [role="option"]:hover,
+    html body [data-baseweb="menu"] [role="option"]:hover,
+    html body [role="listbox"] [role="option"]:hover {{
+      background-color: {_tp_control_hover} !important;
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
