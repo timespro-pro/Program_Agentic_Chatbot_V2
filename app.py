@@ -5055,22 +5055,31 @@ if not st.session_state.welcome_intro_complete:
     if welcome_audio_path.exists():
         welcome_audio_data = base64.b64encode(welcome_audio_path.read_bytes()).decode("ascii")
 
+    # Place a compact, icon-only audio control over the lower-right corner of the welcome panel.
+    st.markdown("""<style>
+      div[data-testid="stIFrame"] { height: 46px !important; margin-top: -58px !important;
+        margin-bottom: 12px !important; position: relative; z-index: 25; }
+      div[data-testid="stIFrame"] iframe { height: 46px !important; }
+    </style>""", unsafe_allow_html=True)
+
     audio_component_html = f"""<!doctype html>
     <html><head><style>
       html,body{{margin:0;background:transparent;overflow:hidden;font-family:Arial,sans-serif}}
-      .sound-wrap{{height:54px;display:flex;justify-content:flex-end;align-items:center;padding-right:8px;box-sizing:border-box}}
-      button{{border:1px solid rgba(205,220,255,.52);border-radius:999px;padding:10px 16px;
-        color:#f1f5ff;background:rgba(12,25,54,.76);backdrop-filter:blur(14px);
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 18px rgba(0,0,0,.24);
-        cursor:pointer;font-size:13px;letter-spacing:.2px;transition:all .25s ease}}
-      button:hover{{background:rgba(35,62,112,.9);border-color:rgba(225,235,255,.82);transform:translateY(-1px)}}
+      .sound-wrap{{height:44px;display:flex;justify-content:flex-end;align-items:center;padding-right:18px;box-sizing:border-box}}
+      button{{width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+        border:1px solid rgba(205,220,255,.48);border-radius:50%;padding:0;
+        color:#f1f5ff;background:rgba(12,25,54,.48);backdrop-filter:blur(12px);
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 4px 14px rgba(0,0,0,.18);
+        cursor:pointer;transition:all .25s ease}}
+      button:hover{{background:rgba(35,62,112,.82);border-color:rgba(225,235,255,.82);transform:scale(1.06)}}
       button:focus-visible{{outline:2px solid #b8d7ff;outline-offset:3px}}
-      button:disabled{{opacity:.55;cursor:not-allowed}}
+      button:disabled{{opacity:.45;cursor:not-allowed}}
+      button svg{{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}}
     </style></head><body>
       <div class="sound-wrap">
-        <button id="soundToggle" type="button" aria-pressed="false"
+        <button id="soundToggle" type="button" aria-label="Play welcome audio" title="Play welcome audio"
           {"disabled" if not welcome_audio_data else ""}>
-          {"♫ Play welcome audio" if welcome_audio_data else "Audio file not found"}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
         </button>
       </div>
       {"<audio id='welcomeAudio' preload='auto' loop playsinline src='data:audio/mpeg;base64," + welcome_audio_data + "'></audio>" if welcome_audio_data else ""}
@@ -5094,13 +5103,15 @@ if not st.session_state.welcome_intro_complete:
             try{{
               await audio.play();
               playing=true;fadeTo(0.82);
-              button.textContent='♫ Mute welcome audio';
+              button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+              button.setAttribute('aria-label','Mute welcome audio');button.title='Mute welcome audio';
               button.setAttribute('aria-pressed','true');
-            }}catch(e){{button.textContent='♫ Tap to play audio';}}
+            }}catch(e){{button.setAttribute('aria-label','Play welcome audio');button.title='Play welcome audio';}}
           }}else{{
             fadeTo(0);
             playing=false;
-            button.textContent='♫ Play welcome audio';
+            button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/></svg>';
+            button.setAttribute('aria-label','Play welcome audio');button.title='Play welcome audio';
             button.setAttribute('aria-pressed','false');
             window.setTimeout(()=>{{if(!playing)audio.pause();}},900);
           }}
@@ -5109,7 +5120,7 @@ if not st.session_state.welcome_intro_complete:
       </script>
     </body></html>"""
 
-    components.html(audio_component_html, height=58, scrolling=False)
+    components.html(audio_component_html, height=46, scrolling=False)
 
     preload_future = st.session_state.startup_preload_future
 
