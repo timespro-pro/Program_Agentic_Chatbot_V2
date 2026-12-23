@@ -5049,105 +5049,67 @@ if not st.session_state.welcome_intro_complete:
         """,
         unsafe_allow_html=True,
     )
-    # Cinematic powered-suit workshop soundscape: reactor bass, industrial pulse,
-    # servo movement and restrained metallic workbench textures.
-    components.html(
-        """<!doctype html>
-        <html><head><style>
-          html,body{margin:0;background:transparent;overflow:hidden;font-family:Arial,sans-serif}
-          .sound-wrap{height:54px;display:flex;justify-content:flex-end;align-items:center;padding-right:8px;box-sizing:border-box}
-          button{border:1px solid rgba(205,220,255,.52);border-radius:999px;padding:10px 16px;
-            color:#f1f5ff;background:rgba(12,25,54,.76);backdrop-filter:blur(14px);
-            box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 18px rgba(0,0,0,.24);
-            cursor:pointer;font-size:13px;letter-spacing:.2px;transition:all .25s ease}
-          button:hover{background:rgba(35,62,112,.9);border-color:rgba(225,235,255,.82);transform:translateY(-1px)}
-          button:focus-visible{outline:2px solid #b8d7ff;outline-offset:3px}
-        </style></head><body>
-          <div class="sound-wrap"><button id="soundToggle" type="button" aria-pressed="false">♫ Activate suit systems</button></div>
-          <script>
-          (()=>{
-            const button=document.getElementById('soundToggle');
-            let ctx=null,master=null,started=false,muted=true,beatTimer=null,step=0;
-            function startSound(){
-              const AC=window.AudioContext||window.webkitAudioContext;
-              if(!AC){button.textContent='Audio unavailable';return;}
-              ctx=new AC();
-              master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
+    # User-provided welcome audio. Keep the audio asset beside app.py in the repository.
+    welcome_audio_path = Path(__file__).resolve().parent / "behind_the_glass.mp3.mpeg"
+    welcome_audio_data = ""
+    if welcome_audio_path.exists():
+        welcome_audio_data = base64.b64encode(welcome_audio_path.read_bytes()).decode("ascii")
 
-              // Reactor core: continuous audible low-end plus a harmonic layer that
-              // keeps the bass present on ordinary laptop speakers.
-              const reactor=ctx.createGain();reactor.gain.value=.9;reactor.connect(master);
-              const low=ctx.createOscillator(),lowGain=ctx.createGain();
-              low.type='sine';low.frequency.value=54;lowGain.gain.value=.23;
-              low.connect(lowGain);lowGain.connect(reactor);low.start();
-              const bassBody=ctx.createOscillator(),bodyGain=ctx.createGain(),bodyFilter=ctx.createBiquadFilter();
-              bassBody.type='triangle';bassBody.frequency.value=108;bodyGain.gain.value=.12;
-              bodyFilter.type='lowpass';bodyFilter.frequency.value=190;
-              bassBody.connect(bodyFilter);bodyFilter.connect(bodyGain);bodyGain.connect(reactor);bassBody.start();
-              const pulseLfo=ctx.createOscillator(),pulseDepth=ctx.createGain();
-              pulseLfo.type='sine';pulseLfo.frequency.value=.22;pulseDepth.gain.value=.065;
-              pulseLfo.connect(pulseDepth);pulseDepth.connect(lowGain.gain);pulseLfo.start();
+    audio_component_html = f"""<!doctype html>
+    <html><head><style>
+      html,body{{margin:0;background:transparent;overflow:hidden;font-family:Arial,sans-serif}}
+      .sound-wrap{{height:54px;display:flex;justify-content:flex-end;align-items:center;padding-right:8px;box-sizing:border-box}}
+      button{{border:1px solid rgba(205,220,255,.52);border-radius:999px;padding:10px 16px;
+        color:#f1f5ff;background:rgba(12,25,54,.76);backdrop-filter:blur(14px);
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 18px rgba(0,0,0,.24);
+        cursor:pointer;font-size:13px;letter-spacing:.2px;transition:all .25s ease}}
+      button:hover{{background:rgba(35,62,112,.9);border-color:rgba(225,235,255,.82);transform:translateY(-1px)}}
+      button:focus-visible{{outline:2px solid #b8d7ff;outline-offset:3px}}
+      button:disabled{{opacity:.55;cursor:not-allowed}}
+    </style></head><body>
+      <div class="sound-wrap">
+        <button id="soundToggle" type="button" aria-pressed="false"
+          {"disabled" if not welcome_audio_data else ""}>
+          {"♫ Play welcome audio" if welcome_audio_data else "Audio file not found"}
+        </button>
+      </div>
+      {"<audio id='welcomeAudio' preload='auto' loop playsinline src='data:audio/mpeg;base64," + welcome_audio_data + "'></audio>" if welcome_audio_data else ""}
+      <script>
+      (()=>{{
+        const button=document.getElementById('soundToggle');
+        const audio=document.getElementById('welcomeAudio');
+        if(!audio)return;
+        let playing=false,fadeTimer=null;
+        audio.volume=0;
+        function fadeTo(target){{
+          if(fadeTimer)clearInterval(fadeTimer);
+          const start=audio.volume,steps=24;let n=0;
+          fadeTimer=setInterval(()=>{{
+            n++;audio.volume=Math.max(0,Math.min(1,start+(target-start)*(n/steps)));
+            if(n>=steps){{clearInterval(fadeTimer);fadeTimer=null;}}
+          }},35);
+        }}
+        button.addEventListener('click',async()=>{{
+          if(!playing){{
+            try{{
+              await audio.play();
+              playing=true;fadeTo(0.82);
+              button.textContent='♫ Mute welcome audio';
+              button.setAttribute('aria-pressed','true');
+            }}catch(e){{button.textContent='♫ Tap to play audio';}}
+          }}else{{
+            fadeTo(0);
+            playing=false;
+            button.textContent='♫ Play welcome audio';
+            button.setAttribute('aria-pressed','false');
+            window.setTimeout(()=>{{if(!playing)audio.pause();}},900);
+          }}
+        }});
+      }})();
+      </script>
+    </body></html>"""
 
-              // Dark, cinematic industrial bed: filtered electrical room tone.
-              const drone=ctx.createOscillator(),droneGain=ctx.createGain(),droneLP=ctx.createBiquadFilter();
-              drone.type='sawtooth';drone.frequency.value=41;droneGain.gain.value=.035;
-              droneLP.type='lowpass';droneLP.frequency.value=115;
-              drone.connect(droneLP);droneLP.connect(droneGain);droneGain.connect(master);drone.start();
-
-              function kick(t,strong){
-                const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
-                o.type='sine';o.frequency.setValueAtTime(strong?104:88,t);
-                o.frequency.exponentialRampToValueAtTime(38,t+.22);
-                f.type='lowpass';f.frequency.value=145;
-                g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(strong?.68:.42,t+.018);
-                g.gain.exponentialRampToValueAtTime(.0001,t+.42);
-                o.connect(f);f.connect(g);g.connect(reactor);o.start(t);o.stop(t+.45);
-              }
-              function metalHit(t,level){
-                const n=ctx.createBufferSource(),b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.16),ctx.sampleRate);
-                const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
-                n.buffer=b;const bp=ctx.createBiquadFilter(),g=ctx.createGain();
-                bp.type='bandpass';bp.frequency.value=level>0.5?1850:980;bp.Q.value=level>0.5?5:2.5;
-                g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level,t+.006);
-                g.gain.exponentialRampToValueAtTime(.0001,t+.13);
-                n.connect(bp);bp.connect(g);g.connect(master);n.start(t);n.stop(t+.17);
-              }
-              function servoSweep(t,up){
-                const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
-                o.type='sawtooth';o.frequency.setValueAtTime(up?115:260,t);
-                o.frequency.exponentialRampToValueAtTime(up?520:72,t+.62);
-                f.type='bandpass';f.frequency.value=up?620:430;f.Q.value=1.8;
-                g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.045,t+.12);
-                g.gain.exponentialRampToValueAtTime(.0001,t+.72);
-                o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+.75);
-              }
-              function beat(){
-                if(!ctx||ctx.state==='closed')return;
-                const t=ctx.currentTime;
-                // 90 BPM: a weighty four-count with secondary mechanical ticks.
-                if(step%4===0)kick(t,true);else if(step%2===0)kick(t,false);
-                if(step%4===1)metalHit(t,.075);
-                if(step%4===3)metalHit(t,.11);
-                if(step%16===8)servoSweep(t,true);
-                if(step%16===15)servoSweep(t,false);
-                step++;beatTimer=window.setTimeout(beat,333.333);
-              }
-              beat();started=true;
-            }
-            button.addEventListener('click',async()=>{
-              if(!started)startSound();if(!ctx)return;
-              await ctx.resume();muted=!muted;
-              master.gain.cancelScheduledValues(ctx.currentTime);
-              master.gain.setTargetAtTime(muted?0:.72,ctx.currentTime,.35);
-              button.textContent=muted?'♫ Activate suit systems':'♫ Power down audio';
-              button.setAttribute('aria-pressed',String(!muted));
-            });
-          })();
-          </script>
-        </body></html>""",
-        height=58,
-        scrolling=False,
-    )
+    components.html(audio_component_html, height=58, scrolling=False)
 
     preload_future = st.session_state.startup_preload_future
 
