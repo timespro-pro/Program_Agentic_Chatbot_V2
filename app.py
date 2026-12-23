@@ -5159,102 +5159,96 @@ if not st.session_state.welcome_intro_complete:
 # independently of the welcome-screen music control.
 ui_sound_component = r"""<!doctype html>
 <html><body style="margin:0;background:transparent"><script>
-(()=>{
+(() => {
   try {
-    const doc = window.parent.document;
-    const win = window.parent;
-    // Keep one persistent sound controller in the parent page across Streamlit reruns.
-    if (win.__timesproUiSoundController && win.__timesproUiSoundController.installed) {
-      win.__timesproUiSoundController.refresh();
+    const host = window.parent;
+    const doc = host.document;
+    const KEY = '__timesproUiSoundControllerV2';
+
+    // The controller and its listeners live in the parent document, not in
+    // this short-lived Streamlit component iframe. Re-runs only refresh it.
+    if (host[KEY]) {
+      host[KEY].refresh();
       return;
     }
+
     let enabled = true;
-    try { enabled = win.sessionStorage.getItem('timespro_ui_sounds') !== 'off'; } catch(e) {}
+    try { enabled = host.sessionStorage.getItem('timespro_ui_sounds') !== 'off'; } catch (_) {}
     let audioCtx = null;
-    let lastPlayed = 0;
-    let installed = false;
+    let lastPlayedAt = 0;
 
     const toggle = doc.createElement('button');
     toggle.id = 'timespro-ui-sound-toggle';
     toggle.type = 'button';
     toggle.setAttribute('aria-label', enabled ? 'Turn interface sounds off' : 'Turn interface sounds on');
-    toggle.title = enabled ? 'Interface sounds on' : 'Interface sounds off';
-    toggle.innerHTML = enabled
-      ? '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>'
-      : '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/></svg>';
     Object.assign(toggle.style, {
-      position:'fixed', right:'22px', top:'78px', zIndex:'999999', width:'42px', height:'42px',
-      display:'grid', placeItems:'center', borderRadius:'50%', cursor:'pointer',
-      color:'#eef4ff', background:'rgba(13,29,65,.66)',
-      border:'1px solid rgba(196,216,255,.42)',
-      boxShadow:'0 5px 18px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.12)',
-      backdropFilter:'blur(14px)', WebkitBackdropFilter:'blur(14px)',
-      transition:'transform .2s ease, background .2s ease, box-shadow .2s ease'
+      position: 'fixed', right: '22px', top: '78px', zIndex: '2147483000',
+      width: '42px', height: '42px', display: 'grid', placeItems: 'center',
+      borderRadius: '50%', cursor: 'pointer', color: '#eef4ff',
+      background: 'rgba(13,29,65,.72)', border: '1px solid rgba(196,216,255,.42)',
+      boxShadow: '0 5px 18px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.12)',
+      backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)'
     });
-    toggle.innerHTML = toggle.innerHTML;
-    const iconStyle = doc.createElement('style');
-    iconStyle.textContent = '#timespro-ui-sound-toggle svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#timespro-ui-sound-toggle:hover{transform:scale(1.07);background:rgba(40,65,112,.82)!important;box-shadow:0 0 18px rgba(139,184,255,.22)}';
-    doc.head.appendChild(iconStyle);
+
+    const iconOn = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+    const iconOff = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/></svg>';
+    const style = doc.createElement('style');
+    style.textContent = '#timespro-ui-sound-toggle svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#timespro-ui-sound-toggle:hover{transform:scale(1.07);box-shadow:0 0 18px rgba(139,184,255,.25)}';
+    doc.head.appendChild(style);
     doc.body.appendChild(toggle);
 
-    function setToggle() {
-      toggle.innerHTML = enabled
-        ? '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>'
-        : '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/></svg>';
+    function paintToggle() {
+      toggle.innerHTML = enabled ? iconOn : iconOff;
       toggle.title = enabled ? 'Interface sounds on' : 'Interface sounds off';
       toggle.setAttribute('aria-label', enabled ? 'Turn interface sounds off' : 'Turn interface sounds on');
     }
-    function getContext() {
-      if (!audioCtx) {
-        const Ctx = win.AudioContext || win.webkitAudioContext;
-        if (Ctx) audioCtx = new Ctx();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+
+    function getAudioContext() {
+      const Ctx = host.AudioContext || host.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx || audioCtx.state === 'closed') audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       return audioCtx;
     }
-    function tone(freq, start, duration, gain, type='sine') {
-      const ctx = getContext(); if (!ctx) return;
+
+    function beep(freq, when, duration, volume) {
+      const ctx = getAudioContext();
+      if (!ctx) return;
       const osc = ctx.createOscillator();
-      const amp = ctx.createGain();
-      osc.type = type; osc.frequency.setValueAtTime(freq, start);
-      amp.gain.setValueAtTime(0.0001, start);
-      amp.gain.exponentialRampToValueAtTime(gain, start + 0.008);
-      amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      osc.connect(amp); amp.connect(ctx.destination);
-      osc.start(start); osc.stop(start + duration + 0.02);
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, when);
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(volume, when + 0.009);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(when);
+      osc.stop(when + duration + 0.015);
     }
+
     function play(kind) {
       if (!enabled) return;
-      const nowMs = Date.now();
-      if (nowMs - lastPlayed < 65) return;
-      lastPlayed = nowMs;
-      const ctx = getContext(); if (!ctx) return;
-      const t = ctx.currentTime + 0.004;
-      // Soft, rounded iOS-like glass taps; deliberately quiet and very brief.
+      const now = Date.now();
+      if (now - lastPlayedAt < 85) return;
+      lastPlayedAt = now;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const t = ctx.currentTime + 0.003;
       if (kind === 'filter') {
-        tone(1046.5, t, .075, .018);
-        tone(1568, t + .018, .085, .009);
+        beep(987.77, t, 0.065, 0.014);
+        beep(1318.51, t + 0.018, 0.075, 0.007);
       } else {
-        tone(740, t, .065, .016);
-        tone(1108.7, t + .014, .075, .008);
+        beep(659.25, t, 0.055, 0.013);
+        beep(987.77, t + 0.016, 0.065, 0.006);
       }
     }
-    toggle.addEventListener('click', (event) => {
-      event.preventDefault(); event.stopPropagation();
-      enabled = !enabled;
-      try { win.sessionStorage.setItem('timespro_ui_sounds', enabled ? 'on' : 'off'); } catch(e) {}
-      setToggle();
-      if (enabled) play('tap');
-    });
-    // Capture interactions at the document level so sounds work across every
-    // Streamlit page, including dynamically rendered dialogs and source preview.
-    // The selector set covers native controls and BaseWeb/Streamlit widgets.
-    const interactiveSelector = [
-      'button', '[role="button"]', '[role="option"]', '[role="tab"]',
+
+    const selector = [
+      'button', '[role="button"]', '[role="tab"]', '[role="option"]',
       '[role="menuitem"]', '[role="combobox"]', '[role="checkbox"]',
-      '[role="radio"]', '[role="switch"]', 'summary',
-      'select', 'input', 'textarea', 'label',
-      '[data-baseweb="select"]', '[data-baseweb="popover"] [role="option"]',
+      '[role="radio"]', '[role="switch"]', 'select', 'input', 'textarea',
+      'label', 'summary', '[data-baseweb="select"]',
       '[data-testid*="stSelectbox"]', '[data-testid*="stMultiSelect"]',
       '[data-testid*="stCheckbox"]', '[data-testid*="stRadio"]',
       '[data-testid*="stToggle"]', '[data-testid*="stExpander"]',
@@ -5262,29 +5256,57 @@ ui_sound_component = r"""<!doctype html>
       '[data-testid*="stDownloadButton"]', '[data-testid*="stFileUploader"]'
     ].join(',');
 
-    // Click feedback covers buttons, page navigation, dialog actions, preview,
-    // menu open/close, and custom widget surfaces.
-    // Some controls (especially native inputs) commit on change rather than
-    // click. Keep a short de-duplication window in play() for a single action.
-    doc.addEventListener('change', (event) => {
-      if (!enabled) return;
-      const target = event.target;
-      if (target && target.matches(
-        'select,input,textarea,[role="combobox"],[role="checkbox"],[role="radio"]'
-      )) play('filter');
-    }, true);
-    setToggle();
-    // Pointerdown gives immediate feedback and is a reliable user-activation
-    // gesture for resuming WebAudio after Streamlit page rerenders.
-    doc.addEventListener('pointerdown', (event) => {
-      if (!enabled || event.target.closest('#timespro-ui-sound-toggle')) return;
-      const target = event.target.closest(interactiveSelector);
+    function asElement(target) {
+      if (!target) return null;
+      if (target.nodeType === 1) return target;
+      return target.parentElement || null;
+    }
+
+    function findInteractive(target) {
+      const el = asElement(target);
+      if (!el || typeof el.closest !== 'function') return null;
+      return el.closest(selector);
+    }
+
+    toggle.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      enabled = !enabled;
+      try { host.sessionStorage.setItem('timespro_ui_sounds', enabled ? 'on' : 'off'); } catch (_) {}
+      paintToggle();
+      if (enabled) play('tap');
+    });
+
+    // Capture both pointer and keyboard/programmatic click paths. A short
+    // de-duplication interval prevents double sounds for a single interaction.
+    function onInteraction(event) {
+      const el = asElement(event.target);
+      if (!el || (el.closest && el.closest('#timespro-ui-sound-toggle'))) return;
+      const target = findInteractive(el);
       if (!target) return;
-      const isFilter = target.matches('select,input,textarea,label,[role=option],[role=combobox],[role=checkbox],[role=radio],[data-baseweb=select],[data-testid*=stSelectbox],[data-testid*=stMultiSelect],[data-testid*=stCheckbox],[data-testid*=stRadio],[data-testid*=stToggle],[data-testid*=stDateInput],[data-testid*=stSlider]');
+      const isFilter = target.matches(
+        'select,input,textarea,label,[role="option"],[role="combobox"],[role="checkbox"],[role="radio"],[role="switch"],[data-baseweb="select"],[data-testid*="stSelectbox"],[data-testid*="stMultiSelect"],[data-testid*="stCheckbox"],[data-testid*="stRadio"],[data-testid*="stToggle"],[data-testid*="stDateInput"],[data-testid*="stSlider"]'
+      );
       play(isFilter ? 'filter' : 'tap');
+    }
+
+    doc.addEventListener('pointerdown', onInteraction, true);
+    doc.addEventListener('click', onInteraction, true);
+    doc.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') onInteraction(event);
     }, true);
-    win.__timesproUiSoundController = { installed: true, refresh: () => { setToggle(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{}); } };
-  } catch (e) { /* Keep the app usable if browser audio is unavailable. */ }
+
+    paintToggle();
+    host[KEY] = {
+      refresh: () => {
+        if (!doc.body.contains(toggle)) doc.body.appendChild(toggle);
+        paintToggle();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+    };
+  } catch (err) {
+    // Fail silently so the app remains usable if the browser blocks audio.
+  }
 })();
 </script></body></html>"""
 components.html(ui_sound_component, height=0, scrolling=False)
