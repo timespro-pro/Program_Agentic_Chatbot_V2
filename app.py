@@ -5049,115 +5049,97 @@ if not st.session_state.welcome_intro_complete:
         """,
         unsafe_allow_html=True,
     )
-    # Original deep-focus electronic ambience: warm analog pads, restrained pulse, and subtle digital texture.
-    # Inspired by broad coding/deep-work genres, not a recreation of any specific track.
+    # Cinematic powered-suit workshop soundscape: reactor bass, industrial pulse,
+    # servo movement and restrained metallic workbench textures.
     components.html(
         """<!doctype html>
         <html><head><style>
           html,body{margin:0;background:transparent;overflow:hidden;font-family:Arial,sans-serif}
           .sound-wrap{height:54px;display:flex;justify-content:flex-end;align-items:center;padding-right:8px;box-sizing:border-box}
-          button{border:1px solid rgba(205,220,255,.46);border-radius:999px;padding:10px 16px;
-            color:#f1f5ff;background:rgba(16,37,91,.58);backdrop-filter:blur(14px);
-            box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 18px rgba(0,0,0,.17);
+          button{border:1px solid rgba(205,220,255,.52);border-radius:999px;padding:10px 16px;
+            color:#f1f5ff;background:rgba(12,25,54,.76);backdrop-filter:blur(14px);
+            box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 18px rgba(0,0,0,.24);
             cursor:pointer;font-size:13px;letter-spacing:.2px;transition:all .25s ease}
-          button:hover{background:rgba(48,76,145,.76);border-color:rgba(225,235,255,.76);transform:translateY(-1px)}
+          button:hover{background:rgba(35,62,112,.9);border-color:rgba(225,235,255,.82);transform:translateY(-1px)}
           button:focus-visible{outline:2px solid #b8d7ff;outline-offset:3px}
         </style></head><body>
-          <div class="sound-wrap"><button id="soundToggle" type="button" aria-pressed="false">♫ Enable ambience</button></div>
+          <div class="sound-wrap"><button id="soundToggle" type="button" aria-pressed="false">♫ Activate suit systems</button></div>
           <script>
           (()=>{
             const button=document.getElementById('soundToggle');
-            let ctx=null,master=null,started=false,muted=true,loopTimer=null;
+            let ctx=null,master=null,started=false,muted=true,beatTimer=null,step=0;
             function startSound(){
               const AC=window.AudioContext||window.webkitAudioContext;
               if(!AC){button.textContent='Audio unavailable';return;}
               ctx=new AC();
               master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
 
-              // Wide, warm pad: slow chord changes rather than bright game-like note sequences.
-              const padBus=ctx.createGain();padBus.gain.value=.34;
-              const padFilter=ctx.createBiquadFilter();padFilter.type='lowpass';padFilter.frequency.value=950;padFilter.Q.value=.45;
-              padBus.connect(padFilter);padFilter.connect(master);
-              const chords=[
-                [110,130.81,164.81,196],       // A minor 7
-                [87.31,110,130.81,164.81],    // F major colour
-                [98,123.47,146.83,185],       // G suspended colour
-                [73.42,110,146.83,174.61]    // D minor colour
-              ];
-              const voices=[];
-              chords[0].forEach((hz,i)=>{
-                const osc=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();
-                osc.type=i===0?'triangle':'sawtooth';osc.frequency.value=hz;osc.detune.value=(i-1.5)*3;
-                lp.type='lowpass';lp.frequency.value=420+i*115;lp.Q.value=.35;
-                g.gain.value=[.18,.075,.055,.035][i];osc.connect(lp);lp.connect(g);g.connect(padBus);osc.start();
-                voices.push(osc);
-              });
-              let chordIndex=0;
-              function changeChord(){
-                const now=ctx.currentTime;chordIndex=(chordIndex+1)%chords.length;
-                voices.forEach((osc,i)=>osc.frequency.setTargetAtTime(chords[chordIndex][i],now,2.8));
-                loopTimer=window.setTimeout(changeChord,8500);
-              }
-              loopTimer=window.setTimeout(changeChord,8500);
+              // Reactor core: continuous audible low-end plus a harmonic layer that
+              // keeps the bass present on ordinary laptop speakers.
+              const reactor=ctx.createGain();reactor.gain.value=.9;reactor.connect(master);
+              const low=ctx.createOscillator(),lowGain=ctx.createGain();
+              low.type='sine';low.frequency.value=54;lowGain.gain.value=.23;
+              low.connect(lowGain);lowGain.connect(reactor);low.start();
+              const bassBody=ctx.createOscillator(),bodyGain=ctx.createGain(),bodyFilter=ctx.createBiquadFilter();
+              bassBody.type='triangle';bassBody.frequency.value=108;bodyGain.gain.value=.12;
+              bodyFilter.type='lowpass';bodyFilter.frequency.value=190;
+              bassBody.connect(bodyFilter);bodyFilter.connect(bodyGain);bodyGain.connect(reactor);bassBody.start();
+              const pulseLfo=ctx.createOscillator(),pulseDepth=ctx.createGain();
+              pulseLfo.type='sine';pulseLfo.frequency.value=.22;pulseDepth.gain.value=.065;
+              pulseLfo.connect(pulseDepth);pulseDepth.connect(lowGain.gain);pulseLfo.start();
 
-              // Cinematic reactor pulse: continuous, slow low-end heartbeat with a soft mechanical thump.
-              // The pulse is deliberately restrained and tonal rather than a drum-machine beat.
-              const bassBus=ctx.createGain();bassBus.gain.value=.78;bassBus.connect(master);
-              const bassLP=ctx.createBiquadFilter();bassLP.type='lowpass';bassLP.frequency.value=125;bassLP.Q.value=.62;
-              bassLP.connect(bassBus);
-              const sub=ctx.createOscillator(),subGain=ctx.createGain();
-              sub.type='sine';sub.frequency.value=48;subGain.gain.value=.0001;
-              sub.connect(subGain);subGain.connect(bassLP);sub.start();
-              const body=ctx.createOscillator(),bodyGain=ctx.createGain(),bodyLP=ctx.createBiquadFilter();
-              body.type='triangle';body.frequency.value=96;bodyGain.gain.value=.0001;
-              bodyLP.type='lowpass';bodyLP.frequency.value=155;bodyGain.connect(bodyLP);bodyLP.connect(bassLP);
-              body.connect(bodyGain);body.start();
-              let pulseCount=0;
-              function reactorPulse(){
+              // Dark, cinematic industrial bed: filtered electrical room tone.
+              const drone=ctx.createOscillator(),droneGain=ctx.createGain(),droneLP=ctx.createBiquadFilter();
+              drone.type='sawtooth';drone.frequency.value=41;droneGain.gain.value=.035;
+              droneLP.type='lowpass';droneLP.frequency.value=115;
+              drone.connect(droneLP);droneLP.connect(droneGain);droneGain.connect(master);drone.start();
+
+              function kick(t,strong){
+                const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+                o.type='sine';o.frequency.setValueAtTime(strong?104:88,t);
+                o.frequency.exponentialRampToValueAtTime(38,t+.22);
+                f.type='lowpass';f.frequency.value=145;
+                g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(strong?.68:.42,t+.018);
+                g.gain.exponentialRampToValueAtTime(.0001,t+.42);
+                o.connect(f);f.connect(g);g.connect(reactor);o.start(t);o.stop(t+.45);
+              }
+              function metalHit(t,level){
+                const n=ctx.createBufferSource(),b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.16),ctx.sampleRate);
+                const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+                n.buffer=b;const bp=ctx.createBiquadFilter(),g=ctx.createGain();
+                bp.type='bandpass';bp.frequency.value=level>0.5?1850:980;bp.Q.value=level>0.5?5:2.5;
+                g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level,t+.006);
+                g.gain.exponentialRampToValueAtTime(.0001,t+.13);
+                n.connect(bp);bp.connect(g);g.connect(master);n.start(t);n.stop(t+.17);
+              }
+              function servoSweep(t,up){
+                const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+                o.type='sawtooth';o.frequency.setValueAtTime(up?115:260,t);
+                o.frequency.exponentialRampToValueAtTime(up?520:72,t+.62);
+                f.type='bandpass';f.frequency.value=up?620:430;f.Q.value=1.8;
+                g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.045,t+.12);
+                g.gain.exponentialRampToValueAtTime(.0001,t+.72);
+                o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+.75);
+              }
+              function beat(){
                 if(!ctx||ctx.state==='closed')return;
-                const now=ctx.currentTime,root=chords[chordIndex][0]/2;
-                sub.frequency.setTargetAtTime(root*.88,now,.35);
-                body.frequency.setTargetAtTime(root*1.76,now,.35);
-                // A deep, rounded impact with a short pitch drop, like a powered reactor cycling.
-                const thump=ctx.createOscillator(),thumpGain=ctx.createGain(),thumpLP=ctx.createBiquadFilter();
-                thump.type='sine';thump.frequency.setValueAtTime(76,now);
-                thump.frequency.exponentialRampToValueAtTime(39,now+.19);
-                thumpLP.type='lowpass';thumpLP.frequency.value=105;
-                thumpGain.gain.setValueAtTime(.0001,now);
-                thumpGain.gain.exponentialRampToValueAtTime(pulseCount%4===0?.19:.125,now+.025);
-                thumpGain.gain.exponentialRampToValueAtTime(.0001,now+.48);
-                thump.connect(thumpLP);thumpLP.connect(thumpGain);thumpGain.connect(bassBus);
-                thump.start(now);thump.stop(now+.5);
-                // A low continuous undercurrent gently breathes between the impacts.
-                subGain.gain.cancelScheduledValues(now);
-                subGain.gain.setValueAtTime(.052,now);
-                subGain.gain.linearRampToValueAtTime(.105,now+.16);
-                subGain.gain.setTargetAtTime(.052,now+.2,.42);
-                bodyGain.gain.cancelScheduledValues(now);
-                bodyGain.gain.setValueAtTime(.008,now);
-                bodyGain.gain.linearRampToValueAtTime(pulseCount%4===0?.035:.022,now+.09);
-                bodyGain.gain.setTargetAtTime(.008,now+.12,.32);
-                pulseCount++;
-                loopTimer=window.setTimeout(reactorPulse,835); // steady ~72 BPM cinematic pulse
+                const t=ctx.currentTime;
+                // 90 BPM: a weighty four-count with secondary mechanical ticks.
+                if(step%4===0)kick(t,true);else if(step%2===0)kick(t,false);
+                if(step%4===1)metalHit(t,.075);
+                if(step%4===3)metalHit(t,.11);
+                if(step%16===8)servoSweep(t,true);
+                if(step%16===15)servoSweep(t,false);
+                step++;beatTimer=window.setTimeout(beat,333.333);
               }
-              reactorPulse();
-
-              // Quiet filtered air/noise gives the mix a soft, spacious late-night studio texture.
-              const buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);
-              for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.22;
-              const noise=ctx.createBufferSource(),noiseFilter=ctx.createBiquadFilter(),noiseGain=ctx.createGain();
-              noise.buffer=buffer;noise.loop=true;noiseFilter.type='lowpass';noiseFilter.frequency.value=620;
-              noiseGain.gain.value=.012;noise.connect(noiseFilter);noiseFilter.connect(noiseGain);noiseGain.connect(master);noise.start();
-              const drift=ctx.createOscillator(),driftGain=ctx.createGain();drift.frequency.value=.035;driftGain.gain.value=190;
-              drift.connect(driftGain);driftGain.connect(noiseFilter.frequency);drift.start();
-              started=true;
+              beat();started=true;
             }
             button.addEventListener('click',async()=>{
               if(!started)startSound();if(!ctx)return;
               await ctx.resume();muted=!muted;
               master.gain.cancelScheduledValues(ctx.currentTime);
-              master.gain.setTargetAtTime(muted?0:.24,ctx.currentTime,2.2);
-              button.textContent=muted?'♫ Enable ambience':'♫ Mute ambience';
+              master.gain.setTargetAtTime(muted?0:.72,ctx.currentTime,.35);
+              button.textContent=muted?'♫ Activate suit systems':'♫ Power down audio';
               button.setAttribute('aria-pressed',String(!muted));
             });
           })();
