@@ -2849,6 +2849,93 @@ st.markdown(
 
 
 # =========================================================
+# LIVE NEURAL / CONNECTED-TIMELINE BACKGROUND
+# =========================================================
+# Decorative SVG overlay: animated synaptic paths, nodes and signal pulses.
+# It is pointer-transparent and sits behind all app content.
+_neural_line = "rgba(70, 133, 230, 0.34)" if not st.session_state.dark_mode else "rgba(112, 183, 255, 0.28)"
+_neural_node = "#4B8FE8" if not st.session_state.dark_mode else "#70C8FF"
+_neural_glow = "rgba(94, 155, 255, 0.58)" if not st.session_state.dark_mode else "rgba(82, 204, 255, 0.68)"
+_neural_opacity = "0.52" if not st.session_state.dark_mode else "0.62"
+
+st.markdown(
+    f"""
+    <style>
+      [data-testid=\"stAppViewContainer\"] > .main {{
+        position: relative !important;
+        z-index: 1 !important;
+        background: transparent !important;
+      }}
+      .tp-live-network {{
+        position: fixed; inset: 0; width: 100vw; height: 100vh;
+        z-index: -1; pointer-events: none; overflow: hidden;
+        opacity: {neural_opacity};
+        mix-blend-mode: screen;
+      }}
+      .tp-live-network svg {{ width: 100%; height: 100%; display: block; }}
+      .tp-live-network .synapse {{
+        fill: none; stroke: {_neural_line}; stroke-width: 1.35;
+        stroke-linecap: round; stroke-dasharray: 5 12;
+        animation: tp-signal-flow 24s linear infinite;
+      }}
+      .tp-live-network .synapse.slow {{ animation-duration: 38s; animation-direction: reverse; }}
+      .tp-live-network .node {{
+        fill: {_neural_node}; opacity: .54;
+        filter: drop-shadow(0 0 5px {_neural_glow});
+        transform-box: fill-box; transform-origin: center;
+        animation: tp-neuron-pulse 4.8s ease-in-out infinite;
+      }}
+      .tp-live-network .node:nth-of-type(3n) {{ animation-delay: -1.6s; }}
+      .tp-live-network .node:nth-of-type(4n) {{ animation-delay: -3.1s; }}
+      .tp-live-network .pulse {{
+        fill: {_neural_node}; opacity: .9;
+        filter: drop-shadow(0 0 7px {_neural_glow});
+      }}
+      @keyframes tp-signal-flow {{ to {{ stroke-dashoffset: -340; }} }}
+      @keyframes tp-neuron-pulse {{
+        0%,100% {{ opacity: .25; transform: scale(.78); }}
+        50% {{ opacity: .82; transform: scale(1.22); }}
+      }}
+      @media (prefers-reduced-motion: reduce) {{
+        .tp-live-network .synapse, .tp-live-network .node {{ animation: none !important; }}
+      }}
+    </style>
+    <div class=\"tp-live-network\" aria-hidden=\"true\">
+      <svg viewBox=\"0 0 1600 900\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\">
+        <defs>
+          <radialGradient id=\"tpNodeGlow\"><stop offset=\"0\" stop-color=\"{_neural_node}\" stop-opacity=\".8\"/><stop offset=\"1\" stop-color=\"{_neural_node}\" stop-opacity=\"0\"/></radialGradient>
+        </defs>
+        <!-- Interconnected timeline / neural pathways -->
+        <g>
+          <path class=\"synapse\" d=\"M-80 250 C130 70 260 440 470 270 S790 80 980 260 S1290 450 1680 180\"/>
+          <path class=\"synapse slow\" d=\"M-50 650 C180 460 280 760 500 570 S820 390 1030 590 S1370 760 1660 520\"/>
+          <path class=\"synapse\" d=\"M120 -50 C260 180 410 170 560 360 S850 690 1010 440 S1320 160 1510 -40\"/>
+          <path class=\"synapse slow\" d=\"M80 930 C250 700 390 820 600 680 S930 500 1110 690 S1420 820 1630 660\"/>
+          <path class=\"synapse\" d=\"M300 120 C470 260 620 80 770 210 S1020 410 1190 300 S1420 250 1580 390\"/>
+          <path class=\"synapse slow\" d=\"M-40 430 C210 330 340 520 550 430 S860 230 1050 390 S1370 540 1640 400\"/>
+        </g>
+        <!-- Neuron junctions -->
+        <g>
+          <circle class=\"node\" cx=\"130\" cy=\"190\" r=\"4\"/><circle class=\"node\" cx=\"310\" cy=\"350\" r=\"5\"/>
+          <circle class=\"node\" cx=\"470\" cy=\"270\" r=\"4\"/><circle class=\"node\" cx=\"560\" cy=\"360\" r=\"5\"/>
+          <circle class=\"node\" cx=\"770\" cy=\"210\" r=\"5\"/><circle class=\"node\" cx=\"850\" cy=\"590\" r=\"4\"/>
+          <circle class=\"node\" cx=\"1010\" cy=\"440\" r=\"5\"/><circle class=\"node\" cx=\"1190\" cy=\"300\" r=\"4\"/>
+          <circle class=\"node\" cx=\"1370\" cy=\"540\" r=\"5\"/><circle class=\"node\" cx=\"1510\" cy=\"210\" r=\"4\"/>
+          <circle class=\"node\" cx=\"250\" cy=\"700\" r=\"4\"/><circle class=\"node\" cx=\"600\" cy=\"680\" r=\"5\"/>
+          <circle class=\"node\" cx=\"1110\" cy=\"690\" r=\"4\"/><circle class=\"node\" cx=\"1450\" cy=\"780\" r=\"5\"/>
+        </g>
+        <!-- Traveling signals along separate timelines -->
+        <circle class=\"pulse\" r=\"3.4\"><animateMotion dur=\"18s\" repeatCount=\"indefinite\" path=\"M-80 250 C130 70 260 440 470 270 S790 80 980 260 S1290 450 1680 180\"/></circle>
+        <circle class=\"pulse\" r=\"2.8\"><animateMotion dur=\"23s\" begin=\"-8s\" repeatCount=\"indefinite\" path=\"M-50 650 C180 460 280 760 500 570 S820 390 1030 590 S1370 760 1660 520\"/></circle>
+        <circle class=\"pulse\" r=\"3\"><animateMotion dur=\"20s\" begin=\"-12s\" repeatCount=\"indefinite\" path=\"M120 -50 C260 180 410 170 560 360 S850 690 1010 440 S1320 160 1510 -40\"/></circle>
+      </svg>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+# =========================================================
 # FINAL PREMIUM KPI CARD VISUAL OVERRIDE
 # =========================================================
 
@@ -7112,65 +7199,94 @@ if _app_wide_question:
     st.session_state.chat_history = st.session_state.chat_history[-24:]
 
 
-# Final theme override: force BaseWeb controls and expanders to use the app theme.
-# Kept at EOF so it wins over earlier component-specific styling.
+# Final theme override: robust Streamlit/BaseWeb control theme compatibility.
+# BaseWeb controls contain several nested wrappers; style the full tree so
+# framework defaults cannot leave an opaque dark layer in light mode.
 _tp_dark = bool(st.session_state.get("dark_mode", False))
-_tp_control_bg = "rgba(28, 48, 91, 0.78)" if _tp_dark else "rgba(255, 255, 255, 0.82)"
-_tp_control_hover = "rgba(48, 72, 125, 0.88)" if _tp_dark else "rgba(239, 245, 255, 0.96)"
+_tp_control_bg = "rgba(28, 48, 91, 0.78)" if _tp_dark else "rgba(255, 255, 255, 0.88)"
+_tp_control_hover = "rgba(48, 72, 125, 0.90)" if _tp_dark else "rgba(239, 245, 255, 0.98)"
 _tp_menu_bg = "#10234A" if _tp_dark else "#FFFFFF"
-_tp_border = INPUT_BORDER
-_tp_text = TEXT
-_tp_muted = TEXT_SECONDARY
+_tp_text = "#F7F9FF" if _tp_dark else "#09255D"
+_tp_muted = "#B4C6ED" if _tp_dark else "#526A98"
+_tp_border = "rgba(178, 198, 236, 0.48)" if _tp_dark else "rgba(91, 120, 179, 0.42)"
+_tp_chip_bg = "rgba(91, 126, 202, 0.35)" if _tp_dark else "rgba(214, 228, 255, 0.95)"
+_tp_chip_text = "#F7F9FF" if _tp_dark else "#09255D"
 st.markdown(
     f"""
     <style>
-    /* Select and multiselect surfaces (including nested BaseWeb wrappers) */
-    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"],
-    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"],
-    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div,
-    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] [role="combobox"],
-    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] [role="combobox"] {{
+    :root {{ color-scheme: {"dark" if _tp_dark else "light"}; }}
+
+    /* Selectbox and multiselect: paint the actual outer control, then clear
+       every nested BaseWeb layer that may otherwise retain a black fill. */
+    html body [data-testid="stApp"] div[data-testid="stSelectbox"] [data-baseweb="select"],
+    html body [data-testid="stApp"] div[data-testid="stMultiSelect"] [data-baseweb="select"] {{
       background: {_tp_control_bg} !important;
       background-color: {_tp_control_bg} !important;
+      border: 1px solid {_tp_border} !important;
+      border-radius: 12px !important;
       color: {_tp_text} !important;
-      border-color: {_tp_border} !important;
+      box-shadow: none !important;
+    }}
+    html body [data-testid="stApp"] div[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    html body [data-testid="stApp"] div[data-testid="stMultiSelect"] [data-baseweb="select"] > div,
+    html body [data-testid="stApp"] div[data-testid="stSelectbox"] [data-baseweb="select"] [role="combobox"],
+    html body [data-testid="stApp"] div[data-testid="stMultiSelect"] [data-baseweb="select"] [role="combobox"],
+    html body [data-testid="stApp"] div[data-testid="stSelectbox"] [data-baseweb="select"] [class],
+    html body [data-testid="stApp"] div[data-testid="stMultiSelect"] [data-baseweb="select"] [class] {{
+      background-color: transparent !important;
+      box-shadow: none !important;
+      color: {_tp_text} !important;
       -webkit-text-fill-color: {_tp_text} !important;
     }}
-    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"]:hover,
-    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"]:hover {{
+    html body [data-testid="stApp"] [data-baseweb="select"] input,
+    html body [data-testid="stApp"] [data-baseweb="select"] span,
+    html body [data-testid="stApp"] [data-baseweb="select"] div {{
+      color: {_tp_text} !important;
+      -webkit-text-fill-color: {_tp_text} !important;
+    }}
+    html body [data-testid="stApp"] [data-baseweb="select"] [class*="placeholder"] {{
+      color: {_tp_muted} !important;
+      -webkit-text-fill-color: {_tp_muted} !important;
+      opacity: 1 !important;
+    }}
+    html body [data-testid="stApp"] [data-baseweb="select"] svg {{
+      color: {_tp_text} !important;
+      fill: {_tp_text} !important;
+    }}
+    html body [data-testid="stApp"] [data-baseweb="select"]:hover {{
       background: {_tp_control_hover} !important;
       background-color: {_tp_control_hover} !important;
     }}
-    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] span,
-    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] span,
-    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] input,
-    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] input {{
-      color: {_tp_text} !important;
-      -webkit-text-fill-color: {_tp_text} !important;
+
+    /* Selected multiselect chips */
+    html body [data-testid="stApp"] [data-baseweb="tag"] {{
+      background: {_tp_chip_bg} !important;
+      color: {_tp_chip_text} !important;
+      border: 1px solid {_tp_border} !important;
     }}
-    html body [data-testid="stApp"] [data-testid="stSelectbox"] [data-baseweb="select"] [class*="placeholder"],
-    html body [data-testid="stApp"] [data-testid="stMultiSelect"] [data-baseweb="select"] [class*="placeholder"] {{
-      color: {_tp_muted} !important;
-      -webkit-text-fill-color: {_tp_muted} !important;
+    html body [data-testid="stApp"] [data-baseweb="tag"] *,
+    html body [data-testid="stApp"] [data-baseweb="tag"] svg {{
+      color: {_tp_chip_text} !important;
+      fill: {_tp_chip_text} !important;
+      -webkit-text-fill-color: {_tp_chip_text} !important;
     }}
 
-    /* Expander header and body */
-    html body [data-testid="stApp"] [data-testid="stExpander"] > details,
-    html body [data-testid="stApp"] [data-testid="stExpander"] > details > summary,
-    html body [data-testid="stApp"] [data-testid="stExpander"] > details > div {{
-      background: {_tp_control_bg} !important;
+    /* Expander surfaces */
+    html body [data-testid="stApp"] div[data-testid="stExpander"] details,
+    html body [data-testid="stApp"] div[data-testid="stExpander"] details > summary,
+    html body [data-testid="stApp"] div[data-testid="stExpander"] details > div,
+    html body [data-testid="stApp"] div[data-testid="stExpander"] details > div > div {{
       background-color: {_tp_control_bg} !important;
       color: {_tp_text} !important;
       border-color: {_tp_border} !important;
     }}
-    html body [data-testid="stApp"] [data-testid="stExpander"] summary *,
-    html body [data-testid="stApp"] [data-testid="stExpander"] summary svg {{
+    html body [data-testid="stApp"] div[data-testid="stExpander"] summary *,
+    html body [data-testid="stApp"] div[data-testid="stExpander"] summary svg {{
       color: {_tp_text} !important;
-      fill: currentColor !important;
+      fill: {_tp_text} !important;
     }}
 
-    /* Menus are rendered in a portal outside the app root */
+    /* BaseWeb dropdown menus are portalled outside stApp. */
     html body [data-baseweb="popover"],
     html body [data-baseweb="popover"] > div,
     html body [data-baseweb="menu"],
@@ -7183,14 +7299,23 @@ st.markdown(
     html body [data-baseweb="popover"] [role="option"],
     html body [data-baseweb="menu"] [role="option"],
     html body [role="listbox"] [role="option"] {{
+      background-color: transparent !important;
       color: {_tp_text} !important;
       -webkit-text-fill-color: {_tp_text} !important;
     }}
     html body [data-baseweb="popover"] [role="option"]:hover,
     html body [data-baseweb="menu"] [role="option"]:hover,
-    html body [role="listbox"] [role="option"]:hover {{
+    html body [role="listbox"] [role="option"]:hover,
+    html body [data-baseweb="popover"] [role="option"][aria-selected="true"] {{
       background-color: {_tp_control_hover} !important;
+      color: {_tp_text} !important;
     }}
+
+    /* Keep text readable in the custom dark/light themed helper panels too. */
+    html body [data-testid="stApp"] [data-testid="stWidgetLabel"],
+    html body [data-testid="stApp"] [data-testid="stWidgetLabel"] *,
+    html body [data-testid="stApp"] label,
+    html body [data-testid="stApp"] label * {{ color: {_tp_text} !important; }}
     </style>
     """,
     unsafe_allow_html=True,
