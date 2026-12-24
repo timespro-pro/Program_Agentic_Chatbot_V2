@@ -2849,93 +2849,6 @@ st.markdown(
 
 
 # =========================================================
-# LIVE NEURAL / CONNECTED-TIMELINE BACKGROUND
-# =========================================================
-# Decorative SVG overlay: animated synaptic paths, nodes and signal pulses.
-# It is pointer-transparent and sits behind all app content.
-_neural_line = "rgba(70, 133, 230, 0.34)" if not st.session_state.dark_mode else "rgba(112, 183, 255, 0.28)"
-_neural_node = "#4B8FE8" if not st.session_state.dark_mode else "#70C8FF"
-_neural_glow = "rgba(94, 155, 255, 0.58)" if not st.session_state.dark_mode else "rgba(82, 204, 255, 0.68)"
-_neural_opacity = "0.52" if not st.session_state.dark_mode else "0.62"
-
-st.markdown(
-    f"""
-    <style>
-      [data-testid=\"stAppViewContainer\"] > .main {{
-        position: relative !important;
-        z-index: 1 !important;
-        background: transparent !important;
-      }}
-      .tp-live-network {{
-        position: fixed; inset: 0; width: 100vw; height: 100vh;
-        z-index: -1; pointer-events: none; overflow: hidden;
-        opacity: {_neural_opacity};
-        mix-blend-mode: screen;
-      }}
-      .tp-live-network svg {{ width: 100%; height: 100%; display: block; }}
-      .tp-live-network .synapse {{
-        fill: none; stroke: {_neural_line}; stroke-width: 1.35;
-        stroke-linecap: round; stroke-dasharray: 5 12;
-        animation: tp-signal-flow 24s linear infinite;
-      }}
-      .tp-live-network .synapse.slow {{ animation-duration: 38s; animation-direction: reverse; }}
-      .tp-live-network .node {{
-        fill: {_neural_node}; opacity: .54;
-        filter: drop-shadow(0 0 5px {_neural_glow});
-        transform-box: fill-box; transform-origin: center;
-        animation: tp-neuron-pulse 4.8s ease-in-out infinite;
-      }}
-      .tp-live-network .node:nth-of-type(3n) {{ animation-delay: -1.6s; }}
-      .tp-live-network .node:nth-of-type(4n) {{ animation-delay: -3.1s; }}
-      .tp-live-network .pulse {{
-        fill: {_neural_node}; opacity: .9;
-        filter: drop-shadow(0 0 7px {_neural_glow});
-      }}
-      @keyframes tp-signal-flow {{ to {{ stroke-dashoffset: -340; }} }}
-      @keyframes tp-neuron-pulse {{
-        0%,100% {{ opacity: .25; transform: scale(.78); }}
-        50% {{ opacity: .82; transform: scale(1.22); }}
-      }}
-      @media (prefers-reduced-motion: reduce) {{
-        .tp-live-network .synapse, .tp-live-network .node {{ animation: none !important; }}
-      }}
-    </style>
-    <div class=\"tp-live-network\" aria-hidden=\"true\">
-      <svg viewBox=\"0 0 1600 900\" preserveAspectRatio=\"xMidYMid slice\" xmlns=\"http://www.w3.org/2000/svg\">
-        <defs>
-          <radialGradient id=\"tpNodeGlow\"><stop offset=\"0\" stop-color=\"{_neural_node}\" stop-opacity=\".8\"/><stop offset=\"1\" stop-color=\"{_neural_node}\" stop-opacity=\"0\"/></radialGradient>
-        </defs>
-        <!-- Interconnected timeline / neural pathways -->
-        <g>
-          <path class=\"synapse\" d=\"M-80 250 C130 70 260 440 470 270 S790 80 980 260 S1290 450 1680 180\"/>
-          <path class=\"synapse slow\" d=\"M-50 650 C180 460 280 760 500 570 S820 390 1030 590 S1370 760 1660 520\"/>
-          <path class=\"synapse\" d=\"M120 -50 C260 180 410 170 560 360 S850 690 1010 440 S1320 160 1510 -40\"/>
-          <path class=\"synapse slow\" d=\"M80 930 C250 700 390 820 600 680 S930 500 1110 690 S1420 820 1630 660\"/>
-          <path class=\"synapse\" d=\"M300 120 C470 260 620 80 770 210 S1020 410 1190 300 S1420 250 1580 390\"/>
-          <path class=\"synapse slow\" d=\"M-40 430 C210 330 340 520 550 430 S860 230 1050 390 S1370 540 1640 400\"/>
-        </g>
-        <!-- Neuron junctions -->
-        <g>
-          <circle class=\"node\" cx=\"130\" cy=\"190\" r=\"4\"/><circle class=\"node\" cx=\"310\" cy=\"350\" r=\"5\"/>
-          <circle class=\"node\" cx=\"470\" cy=\"270\" r=\"4\"/><circle class=\"node\" cx=\"560\" cy=\"360\" r=\"5\"/>
-          <circle class=\"node\" cx=\"770\" cy=\"210\" r=\"5\"/><circle class=\"node\" cx=\"850\" cy=\"590\" r=\"4\"/>
-          <circle class=\"node\" cx=\"1010\" cy=\"440\" r=\"5\"/><circle class=\"node\" cx=\"1190\" cy=\"300\" r=\"4\"/>
-          <circle class=\"node\" cx=\"1370\" cy=\"540\" r=\"5\"/><circle class=\"node\" cx=\"1510\" cy=\"210\" r=\"4\"/>
-          <circle class=\"node\" cx=\"250\" cy=\"700\" r=\"4\"/><circle class=\"node\" cx=\"600\" cy=\"680\" r=\"5\"/>
-          <circle class=\"node\" cx=\"1110\" cy=\"690\" r=\"4\"/><circle class=\"node\" cx=\"1450\" cy=\"780\" r=\"5\"/>
-        </g>
-        <!-- Traveling signals along separate timelines -->
-        <circle class=\"pulse\" r=\"3.4\"><animateMotion dur=\"18s\" repeatCount=\"indefinite\" path=\"M-80 250 C130 70 260 440 470 270 S790 80 980 260 S1290 450 1680 180\"/></circle>
-        <circle class=\"pulse\" r=\"2.8\"><animateMotion dur=\"23s\" begin=\"-8s\" repeatCount=\"indefinite\" path=\"M-50 650 C180 460 280 760 500 570 S820 390 1030 590 S1370 760 1660 520\"/></circle>
-        <circle class=\"pulse\" r=\"3\"><animateMotion dur=\"20s\" begin=\"-12s\" repeatCount=\"indefinite\" path=\"M120 -50 C260 180 410 170 560 360 S850 690 1010 440 S1320 160 1510 -40\"/></circle>
-      </svg>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-
-# =========================================================
 # FINAL PREMIUM KPI CARD VISUAL OVERRIDE
 # =========================================================
 
@@ -7320,3 +7233,105 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+# =========================================================
+# LIVE NEURAL NETWORK BACKGROUND WALLPAPER
+# Subtle animated nerve fibres, connected neurons and travelling pulses.
+# The palette follows the active light/dark theme and stays behind UI.
+# =========================================================
+_tp_neural_dark = bool(st.session_state.get("dark_mode", False))
+if _tp_neural_dark:
+    _tp_neural_a = "#69C8FF"
+    _tp_neural_b = "#9B8CFF"
+    _tp_neural_c = "#63E5D2"
+    _tp_neural_opacity = "0.24"
+else:
+    _tp_neural_a = "#397FEA"
+    _tp_neural_b = "#9876D8"
+    _tp_neural_c = "#D47EB8"
+    _tp_neural_opacity = "0.20"
+
+st.markdown(
+    f'''<style>
+    #tp-neural-wallpaper {{
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      pointer-events: none !important;
+      z-index: 0;
+      opacity: { _tp_neural_opacity };
+      contain: strict;
+    }}
+    #tp-neural-wallpaper svg {{ width:100%; height:100%; display:block; }}
+    #tp-neural-wallpaper .nerve {{
+      fill:none; stroke-linecap:round; stroke-linejoin:round;
+      stroke-width:1.35; opacity:.72;
+      stroke-dasharray: 7 16;
+      animation: tp-nerve-flow 34s linear infinite;
+    }}
+    #tp-neural-wallpaper .nerve.thick {{ stroke-width:2.15; opacity:.52; stroke-dasharray: 2 19; animation-duration:46s; }}
+    #tp-neural-wallpaper .pulse {{
+      fill:none; stroke-width:2.5; stroke-linecap:round;
+      stroke-dasharray: 1 34; opacity:.9;
+      animation: tp-pulse-flow 9s linear infinite;
+      filter: drop-shadow(0 0 5px currentColor);
+    }}
+    #tp-neural-wallpaper .pulse.delay1 {{ animation-delay:-3s; animation-duration:12s; }}
+    #tp-neural-wallpaper .pulse.delay2 {{ animation-delay:-7s; animation-duration:15s; }}
+    #tp-neural-wallpaper .neuron {{
+      transform-box:fill-box; transform-origin:center;
+      animation: tp-neuron-breathe 5.5s ease-in-out infinite;
+    }}
+    #tp-neural-wallpaper .neuron:nth-of-type(2n) {{ animation-delay:-2.1s; }}
+    #tp-neural-wallpaper .neuron:nth-of-type(3n) {{ animation-delay:-3.7s; }}
+    #tp-neural-wallpaper .halo {{ opacity:.16; filter:blur(5px); }}
+    @keyframes tp-nerve-flow {{ to {{ stroke-dashoffset:-460; }} }}
+    @keyframes tp-pulse-flow {{ to {{ stroke-dashoffset:-350; }} }}
+    @keyframes tp-neuron-breathe {{
+      0%,100% {{ opacity:.55; transform:scale(.82); }}
+      50% {{ opacity:1; transform:scale(1.18); }}
+    }}
+    /* Keep the animated layer behind every interactive app element. */
+    [data-testid="stAppViewContainer"] > .main {{ position:relative; z-index:1; }}
+    [data-testid="stHeader"], [data-testid="stToolbar"] {{ position:relative; z-index:3; }}
+    @media (prefers-reduced-motion: reduce) {{
+      #tp-neural-wallpaper .nerve, #tp-neural-wallpaper .pulse,
+      #tp-neural-wallpaper .neuron {{ animation:none !important; }}
+    }}
+    </style>
+    <div id="tp-neural-wallpaper" aria-hidden="true">
+      <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="tp-nerve-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="{_tp_neural_a}"/><stop offset=".52" stop-color="{_tp_neural_b}"/><stop offset="1" stop-color="{_tp_neural_c}"/>
+          </linearGradient>
+          <radialGradient id="tp-neuron-glow"><stop offset="0" stop-color="{_tp_neural_a}" stop-opacity=".9"/><stop offset="1" stop-color="{_tp_neural_b}" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g stroke="url(#tp-nerve-grad)">
+          <path class="nerve thick" d="M-120 170 C120 40 180 360 410 245 S700 80 890 230 S1220 420 1710 150"/>
+          <path class="nerve" d="M-100 560 C170 420 250 690 470 540 S760 340 980 510 S1300 760 1700 490"/>
+          <path class="nerve thick" d="M-100 880 C160 700 290 930 510 780 S830 600 1040 760 S1360 960 1710 730"/>
+          <path class="nerve" d="M210 -100 C350 120 210 280 390 430 S590 650 470 1100"/>
+          <path class="nerve" d="M790 -100 C650 150 900 280 760 470 S650 780 850 1100"/>
+          <path class="nerve" d="M1330 -100 C1150 120 1370 330 1190 500 S1120 800 1320 1100"/>
+          <path class="nerve" d="M-100 330 C160 260 260 420 430 350 S710 180 900 340 S1220 560 1700 300"/>
+          <path class="nerve" d="M-100 720 C140 590 280 820 500 660 S790 470 1010 650 S1340 850 1700 640"/>
+        </g>
+        <g stroke="url(#tp-nerve-grad)">
+          <path class="pulse" d="M-120 170 C120 40 180 360 410 245 S700 80 890 230 S1220 420 1710 150"/>
+          <path class="pulse delay1" d="M-100 560 C170 420 250 690 470 540 S760 340 980 510 S1300 760 1700 490"/>
+          <path class="pulse delay2" d="M-100 880 C160 700 290 930 510 780 S830 600 1040 760 S1360 960 1710 730"/>
+        </g>
+        <g class="neuron" transform="translate(410 245)"><circle class="halo" r="28" fill="url(#tp-neuron-glow)"/><circle r="5" fill="{_tp_neural_a}"/><circle r="10" fill="none" stroke="{_tp_neural_a}" stroke-opacity=".65"/></g>
+        <g class="neuron" transform="translate(890 230)"><circle class="halo" r="30" fill="url(#tp-neuron-glow)"/><circle r="5" fill="{_tp_neural_b}"/><circle r="11" fill="none" stroke="{_tp_neural_b}" stroke-opacity=".65"/></g>
+        <g class="neuron" transform="translate(470 540)"><circle class="halo" r="28" fill="url(#tp-neuron-glow)"/><circle r="5" fill="{_tp_neural_c}"/><circle r="10" fill="none" stroke="{_tp_neural_c}" stroke-opacity=".7"/></g>
+        <g class="neuron" transform="translate(980 510)"><circle class="halo" r="32" fill="url(#tp-neuron-glow)"/><circle r="5" fill="{_tp_neural_a}"/><circle r="12" fill="none" stroke="{_tp_neural_a}" stroke-opacity=".65"/></g>
+        <g class="neuron" transform="translate(510 780)"><circle class="halo" r="30" fill="url(#tp-neuron-glow)"/><circle r="5" fill="{_tp_neural_b}"/><circle r="11" fill="none" stroke="{_tp_neural_b}" stroke-opacity=".65"/></g>
+        <g class="neuron" transform="translate(1040 760)"><circle class="halo" r="30" fill="url(#tp-neuron-glow)"/><circle r="5" fill="{_tp_neural_c}"/><circle r="11" fill="none" stroke="{_tp_neural_c}" stroke-opacity=".65"/></g>
+      </svg>
+    </div>''',
+    unsafe_allow_html=True,
+)
+
