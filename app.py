@@ -2869,7 +2869,7 @@ st.markdown(
       .tp-live-network {{
         position: fixed; inset: 0; width: 100vw; height: 100vh;
         z-index: -1; pointer-events: none; overflow: hidden;
-        opacity: {neural_opacity};
+        opacity: {_neural_opacity};
         mix-blend-mode: screen;
       }}
       .tp-live-network svg {{ width: 100%; height: 100%; display: block; }}
