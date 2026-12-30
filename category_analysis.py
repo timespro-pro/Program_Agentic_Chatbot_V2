@@ -1091,10 +1091,16 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
         ("Cost per Lead", "CPL"),
         ("Cost per Acquisition", "CAC"),
         ("GSV per Enrollment", "GSV_per_enrollment"),
+        ("Sales Duration (Days)", "sales_duration_days"),
     ]
     yoy_available = [
         (label, col) for label, col in yoy_metric_options
-        if col in batch_table.columns or col in {"CPL", "CAC", "GSV_per_enrollment"}
+        if col in batch_table.columns
+        or col in {"CPL", "CAC", "GSV_per_enrollment"}
+        or (col == "sales_duration_days" and any(
+            source_col in raw_df.columns
+            for source_col in ["sale_duration_in_days_new", "sale_duration_in_days"]
+        ))
     ]
     yoy_metric_col1, yoy_metric_col2, yoy_metric_col3 = st.columns([2.2, 1, 1])
     with yoy_metric_col1:
@@ -1148,6 +1154,30 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
         program_yoy_source["_program_identity"].str.replace("_", " ", regex=False)
     )
 
+    # Sales duration is a batch-level measure, not additive. Resolve the duration
+    # once per program_code (prefer the newer field, fall back to the legacy field),
+    # then use the median across sibling batch codes for each program/FY.
+    duration_col = None
+    if "sale_duration_in_days_new" in program_yoy_source.columns:
+        duration_values = _numeric(program_yoy_source["sale_duration_in_days_new"])
+        if duration_values.notna().any():
+            duration_col = "sale_duration_in_days_new"
+    if duration_col is None and "sale_duration_in_days" in program_yoy_source.columns:
+        duration_values = _numeric(program_yoy_source["sale_duration_in_days"])
+        if duration_values.notna().any():
+            duration_col = "sale_duration_in_days"
+    if duration_col is not None:
+        program_yoy_source["_duration_numeric"] = _numeric(program_yoy_source[duration_col])
+        per_batch_duration = (
+            program_yoy_source.dropna(subset=["_duration_numeric"])
+            .groupby(["program_code", "_program_identity", "_program_display", "category", "financial_year"],
+                     dropna=False, as_index=False)["_duration_numeric"].first()
+        )
+    else:
+        per_batch_duration = pd.DataFrame(columns=[
+            "program_code", "_program_identity", "_program_display", "category", "financial_year", "_duration_numeric"
+        ])
+
     # Aggregate all batch codes belonging to the same program in each FY.
     yoy_group_cols = ["_program_identity", "_program_display", "category", "financial_year"]
     additive_yoy_cols = [
@@ -1159,6 +1189,15 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
         program_yoy_source.groupby(yoy_group_cols, dropna=False, as_index=False)
         .agg(yoy_agg)
     )
+    if not per_batch_duration.empty:
+        duration_by_program_fy = (
+            per_batch_duration.groupby(yoy_group_cols, dropna=False, as_index=False)
+            ["_duration_numeric"].median()
+            .rename(columns={"_duration_numeric": "sales_duration_days"})
+        )
+        program_yoy = program_yoy.merge(duration_by_program_fy, on=yoy_group_cols, how="left")
+    elif "sales_duration_days" not in program_yoy.columns:
+        program_yoy["sales_duration_days"] = np.nan
     for numerator, denominator, rate_name in [
         ("warm_leads", "leads", "L2W"),
         ("applications", "leads", "L2A"),
@@ -1209,6 +1248,8 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
                     row_out[fy] = "N/A" if pd.isna(value) else f"₹{value:,.0f}"
                 elif yoy_metric == "GSV_per_enrollment":
                     row_out[fy] = "N/A" if pd.isna(value) else f"{value:,.2f}"
+                elif yoy_metric == "sales_duration_days":
+                    row_out[fy] = "N/A" if pd.isna(value) else f"{value:,.1f} days"
                 else:
                     row_out[fy] = "N/A" if pd.isna(value) else f"{value:,.0f}"
 
@@ -1224,7 +1265,7 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
                     pct_change = (newer_value - older_value) / abs(older_value) * 100
                     pp_change = (newer_value - older_value) * 100
                     # A decrease is favourable for acquisition-cost metrics.
-                    favourable = pct_change <= 0 if yoy_metric in {"CPL", "CAC"} else pct_change >= 0
+                    favourable = pct_change <= 0 if yoy_metric in {"CPL", "CAC", "sales_duration_days"} else pct_change >= 0
                     arrow = "🟢 ↑" if favourable else "🔴 ↓"
                     if yoy_metric in {"L2W", "L2A", "W2A", "A2E", "L2E"}:
                         row_out[delta_key] = f"{arrow} {pct_change:+.1f}% ({pp_change:+.2f} pp)"
@@ -1246,7 +1287,11 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
             })
             yoy_display = yoy_display.merge(
                 sort_values, on=["Program", "Category"], how="left"
-            ).sort_values("_latest_metric", ascending=False, na_position="last")
+            ).sort_values(
+                "_latest_metric",
+                ascending=(yoy_metric in {"CPL", "CAC", "sales_duration_days"}),
+                na_position="last",
+            )
             yoy_display = yoy_display.drop(columns=["_latest_metric"])
 
         st.write(
@@ -1284,13 +1329,13 @@ def render_category_analysis(st, raw_df: pd.DataFrame) -> None:
                     )
                     improved = (
                         comparable["_change"] < 0
-                        if yoy_metric in {"CPL", "CAC"}
+                        if yoy_metric in {"CPL", "CAC", "sales_duration_days"}
                         else comparable["_change"] > 0
                     )
                     st.caption(
                         f"{int(improved.sum())} of {len(comparable)} comparable programs improved "
                         f"from {previous_fy} to {latest_fy} on {yoy_metric_label}. "
-                        "For CPL/CAC, a decrease is treated as improvement; for other metrics, an increase is treated as improvement."
+                        "For CPL, CAC and sales duration, a decrease is treated as improvement; for other metrics, an increase is treated as improvement."
                     )
     else:
         st.info("No data is available for the selected metric and financial-year scope.")
