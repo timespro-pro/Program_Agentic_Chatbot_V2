@@ -1508,162 +1508,17 @@ div[data-testid="stButton"]
         {CHAT_TEXT} !important;
 }}
 
-[data-testid="stChatInput"]
-textarea::placeholder {{
-    color:
-        transparent !important;
-
-    opacity:
-        0 !important;
+[data-testid="stChatInput"] textarea::placeholder {{
+    color: {CHAT_PREVIEW} !important;
+    -webkit-text-fill-color: {CHAT_PREVIEW} !important;
+    opacity: 1 !important;
 }}
 
+/* Use Streamlit's native placeholder only. The previous animated ::before
+   prompt duplicated the real st.chat_input placeholder and caused overlap. */
 [data-testid="stChatInput"] > div::before {{
-    content:
-        "Why is CAC increasing for EPHM_05?";
-
-    position:
-        absolute;
-
-    left:
-        30px;
-
-    top:
-        50%;
-
-    transform:
-        translateY(-50%);
-
-    pointer-events:
-        none;
-
-    z-index:
-        5;
-
-    color:
-        {CHAT_PREVIEW};
-
-    font-size:
-        0.91rem;
-
-    font-weight:
-        500;
-
-    white-space:
-        nowrap;
-
-    overflow:
-        hidden;
-
-    max-width:
-        calc(100% - 105px);
-
-    animation:
-        chatQuestionCycle
-        15s
-        infinite;
-}}
-
-@keyframes chatQuestionCycle {{
-
-    0% {{
-        content:
-            "Why is CAC increasing for EPHM_05?";
-        opacity: 0;
-    }}
-
-    3% {{
-        content:
-            "Why is CAC increasing for EPHM_05?";
-        opacity: 1;
-    }}
-
-    17% {{
-        content:
-            "Why is CAC increasing for EPHM_05?";
-        opacity: 1;
-    }}
-
-    20% {{
-        opacity: 0;
-    }}
-
-    20.01% {{
-        content:
-            "Which programs are driving the overall decline?";
-        opacity: 0;
-    }}
-
-    23% {{
-        opacity: 1;
-    }}
-
-    37% {{
-        opacity: 1;
-    }}
-
-    40% {{
-        opacity: 0;
-    }}
-
-    40.01% {{
-        content:
-            "Which acquisition sources are underperforming?";
-        opacity: 0;
-    }}
-
-    43% {{
-        opacity: 1;
-    }}
-
-    57% {{
-        opacity: 1;
-    }}
-
-    60% {{
-        opacity: 0;
-    }}
-
-    60.01% {{
-        content:
-            "Is the issue volume, conversion, CPL or CAC?";
-        opacity: 0;
-    }}
-
-    63% {{
-        opacity: 1;
-    }}
-
-    77% {{
-        opacity: 1;
-    }}
-
-    80% {{
-        opacity: 0;
-    }}
-
-    80.01% {{
-        content:
-            "Which programs are performing below plan?";
-        opacity: 0;
-    }}
-
-    83% {{
-        opacity: 1;
-    }}
-
-    97% {{
-        opacity: 1;
-    }}
-
-    100% {{
-        opacity: 0;
-    }}
-}}
-
-[data-testid="stChatInput"]
-> div:has(textarea:focus)::before {{
-    opacity:
-        0 !important;
+    content: none !important;
+    display: none !important;
 }}
 
 [data-testid="stChatInput"] button {{
@@ -1723,16 +1578,6 @@ textarea::placeholder {{
             calc(100% - 40px) !important;
     }}
 
-    [data-testid="stChatInput"] > div::before {{
-        left:
-            20px;
-
-        font-size:
-            0.82rem;
-
-        max-width:
-            calc(100% - 75px);
-    }}
 }}
 
 
@@ -5052,6 +4897,39 @@ if not st.session_state.welcome_intro_complete:
     st.markdown(
         f"""
         <style>
+        /* Full-screen opening beat: black stage, AI spark pops into the centre,
+           then rapidly expands beyond the viewport to reveal the existing welcome screen. */
+        .startup-spark-curtain {{
+            position: fixed; inset: 0; width: 100vw; height: 100vh;
+            display: grid; place-items: center; overflow: hidden;
+            background: #000; z-index: 2147483647; pointer-events: none;
+            animation: startupCurtainOut 2.65s cubic-bezier(.7,0,.2,1) forwards;
+            transform-origin: 50% 50%;
+        }}
+        .startup-spark {{
+            display: block; color: #fff; font-family: Arial, sans-serif;
+            font-size: clamp(3.2rem, 7vw, 6.5rem); line-height: 1;
+            text-shadow: 0 0 12px rgba(220,235,255,.95),
+                         0 0 32px rgba(105,160,255,.9),
+                         0 0 72px rgba(55,110,255,.72);
+            opacity: 0; transform: translateY(34vh) scale(.08) rotate(-22deg);
+            transform-origin: center;
+            animation: startupSparkZoom 2.45s cubic-bezier(.2,.75,.18,1) .08s forwards;
+            will-change: transform, opacity, filter;
+        }}
+        @keyframes startupSparkZoom {{
+            0%   {{ opacity: 0; transform: translateY(34vh) scale(.08) rotate(-22deg); filter: blur(8px) brightness(1.8); }}
+            14%  {{ opacity: 1; transform: translateY(-2vh) scale(.82) rotate(8deg); filter: blur(0) brightness(1.5); }}
+            23%  {{ opacity: 1; transform: translateY(0) scale(1.12) rotate(0deg); }}
+            34%  {{ opacity: 1; transform: translateY(0) scale(.94) rotate(-4deg); }}
+            43%  {{ opacity: 1; transform: translateY(0) scale(1.18) rotate(0deg); }}
+            100% {{ opacity: 0; transform: translateY(0) scale(85) rotate(0deg); filter: blur(3px) brightness(2.2); }}
+        }}
+        @keyframes startupCurtainOut {{
+            0%, 72% {{ opacity: 1; visibility: visible; }}
+            99% {{ opacity: 0; visibility: visible; }}
+            100% {{ opacity: 0; visibility: hidden; }}
+        }}
         .welcome-screen {{
             min-height: calc(100vh - 11rem);
             display: flex;
@@ -5166,6 +5044,9 @@ if not st.session_state.welcome_intro_complete:
         }}
         @media (prefers-reduced-motion: reduce) {{{{ .welcome-screen,.welcome-content,.welcome-screen:before,.welcome-screen:after,.welcome-spark,.st-key-enter_welcome_dashboard,.st-key-enter_welcome_dashboard button {{{{ animation:none !important; }}}} }}}}
         </style>
+        <div class="startup-spark-curtain" aria-hidden="true">
+          <span class="startup-spark">✦</span>
+        </div>
         <div class="welcome-screen">
           <div class="welcome-content">
             {welcome_logo_html}
