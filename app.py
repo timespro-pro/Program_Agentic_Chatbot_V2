@@ -5099,8 +5099,16 @@ if not st.session_state.welcome_intro_complete:
         const button=document.getElementById('soundToggle');
         const audio=document.getElementById('welcomeAudio');
         if(!audio)return;
-        let playing=false,fadeTimer=null;
+        let playing=false,muted=false,fadeTimer=null,gestureHooked=false;
         audio.volume=0;
+        function showPlaying(){{
+          button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+          button.setAttribute('aria-label','Mute welcome audio');button.title='Mute welcome audio';button.setAttribute('aria-pressed','true');
+        }}
+        function showMuted(){{
+          button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/></svg>';
+          button.setAttribute('aria-label','Play welcome audio');button.title='Play welcome audio';button.setAttribute('aria-pressed','false');
+        }}
         function fadeTo(target){{
           if(fadeTimer)clearInterval(fadeTimer);
           const start=audio.volume,steps=24;let n=0;
@@ -5109,22 +5117,31 @@ if not st.session_state.welcome_intro_complete:
             if(n>=steps){{clearInterval(fadeTimer);fadeTimer=null;}}
           }},35);
         }}
-        button.addEventListener('click',async()=>{{
-          if(!playing){{
+        async function startAudio(){{
+          if(muted||playing)return true;
+          try{{await audio.play();playing=true;fadeTo(0.82);showPlaying();return true;}}
+          catch(e){{return false;}}
+        }}
+        // Start automatically on page load. Browsers that block audible autoplay
+        // will start it on the first user interaction anywhere in the app.
+        startAudio().then(ok=>{{
+          if(!ok&&!gestureHooked){{
+            gestureHooked=true;
+            const retry=()=>{{startAudio();}};
+            document.addEventListener('pointerdown',retry,{{once:true,capture:true}});
+            document.addEventListener('keydown',retry,{{once:true,capture:true}});
             try{{
-              await audio.play();
-              playing=true;fadeTo(0.82);
-              button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
-              button.setAttribute('aria-label','Mute welcome audio');button.title='Mute welcome audio';
-              button.setAttribute('aria-pressed','true');
-            }}catch(e){{button.setAttribute('aria-label','Play welcome audio');button.title='Play welcome audio';}}
+              window.parent.document.addEventListener('pointerdown',retry,{{once:true,capture:true}});
+              window.parent.document.addEventListener('keydown',retry,{{once:true,capture:true}});
+            }}catch(e){{}}
+          }}
+        }});
+        button.addEventListener('click',async()=>{{
+          if(playing){{
+            muted=true;playing=false;fadeTo(0);showMuted();
+            window.setTimeout(()=>{{if(muted)audio.pause();}},900);
           }}else{{
-            fadeTo(0);
-            playing=false;
-            button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/></svg>';
-            button.setAttribute('aria-label','Play welcome audio');button.title='Play welcome audio';
-            button.setAttribute('aria-pressed','false');
-            window.setTimeout(()=>{{if(!playing)audio.pause();}},900);
+            muted=false;await startAudio();
           }}
         }});
       }})();
